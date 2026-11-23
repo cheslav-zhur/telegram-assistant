@@ -1,4 +1,4 @@
-from tg_assistant.links import chat_username, excerpt, message_link
+from tg_assistant.links import chat_username, excerpt, message_link, topic_link
 
 
 def test_message_link_with_username():
@@ -18,6 +18,17 @@ def test_message_link_private_channel():
 def test_message_link_unsupported_peer():
     assert message_link(message_id=1, chat_id=12345) is None
     assert message_link(message_id=1, chat_id=-12345) is None
+
+
+def test_topic_link_private_and_username():
+    assert (
+        topic_link(topic_id=194, chat_id=-1001842693478)
+        == "https://t.me/c/1842693478/194"
+    )
+    assert (
+        topic_link(topic_id=194, chat_id=-1001842693478, username="everywhere")
+        == "https://t.me/everywhere/194"
+    )
 
 
 def test_excerpt_empty_and_short():

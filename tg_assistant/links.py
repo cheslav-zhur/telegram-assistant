@@ -12,16 +12,35 @@ def message_link(
     username: str | None = None,
 ) -> str | None:
     """Return a t.me link when Telegram allows opening the message by URL."""
-    if username:
-        return f"https://t.me/{username}/{message_id}"
+    return _tme_path_link(path_id=message_id, chat_id=chat_id, username=username)
 
-    # Private/supergroup/channel: https://t.me/c/<internal_id>/<msg_id>
+
+def topic_link(
+    *,
+    topic_id: int,
+    chat_id: int,
+    username: str | None = None,
+) -> str | None:
+    """Return a t.me link to a forum topic (same path shape as a message deep link)."""
+    return _tme_path_link(path_id=topic_id, chat_id=chat_id, username=username)
+
+
+def _tme_path_link(
+    *,
+    path_id: int,
+    chat_id: int,
+    username: str | None = None,
+) -> str | None:
+    if username:
+        return f"https://t.me/{username}/{path_id}"
+
+    # Private/supergroup/channel: https://t.me/c/<internal_id>/<msg_or_topic_id>
     # Telethon dialog ids for channels/supergroups look like -100xxxxxxxxxx.
     s = str(chat_id)
     if s.startswith("-100"):
         internal = s[4:]
         if internal.isdigit():
-            return f"https://t.me/c/{internal}/{message_id}"
+            return f"https://t.me/c/{internal}/{path_id}"
 
     return None
 

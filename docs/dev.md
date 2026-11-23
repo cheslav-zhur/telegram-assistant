@@ -36,6 +36,7 @@ CI: [`.github/workflows/test.yml`](../.github/workflows/test.yml) runs the same 
 python -m tg_assistant status
 python -m tg_assistant dialogs [--limit N]
 python -m tg_assistant folders
+python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
 ```
 
@@ -45,6 +46,7 @@ python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
 | `status` | JSON identity / authorization |
 | `dialogs` | JSON dialog list |
 | `folders` | JSON chat folders + resolved chats |
+| `topics` | JSON forum topics in a chat |
 | `search` | JSON hits: text, chat, link |
 
 Machine commands print **JSON only** on stdout. Errors:
@@ -64,6 +66,7 @@ tg_assistant/
   auth_cmd.py         # auth + status
   dialogs_cmd.py      # iter_dialogs
   folders_cmd.py      # GetDialogFilters
+  topics_cmd.py       # GetForumTopics
   search_cmd.py       # scoped / SearchGlobalRequest
   links.py            # t.me deep links
   errors.py           # JSON error envelope
