@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | topics | search."""
+"""CLI entry: auth | status | dialogs | folders | topics | search | send."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, ask-time search)."
+            "(auth, list dialogs/folders/topics, ask-time search, send)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -48,6 +48,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search.add_argument("--limit", type=int, default=20, help="Max hits (default 20)")
 
+    send = sub.add_parser("send", help="JSON: send plain text from a file to chat(s)")
+    send.add_argument(
+        "--file",
+        required=True,
+        metavar="PATH",
+        help="UTF-8 text file to post (e.g. private/message.txt)",
+    )
+    send.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Target chat id, username, or title (repeatable)",
+    )
+    log_group = send.add_mutually_exclusive_group()
+    log_group.add_argument(
+        "--log",
+        default=None,
+        metavar="PATH",
+        help="Append JSONL posting log here (default: private/posting-log.jsonl)",
+    )
+    log_group.add_argument(
+        "--no-log",
+        action="store_true",
+        help="Do not append a posting log",
+    )
+
     return parser
 
 
@@ -79,6 +107,15 @@ def main(argv: list[str] | None = None) -> int:
         from tg_assistant.search_cmd import run_search
 
         return run_search(query=args.query, chats=args.chat, limit=args.limit)
+    if args.command == "send":
+        from tg_assistant.send_cmd import run_send
+
+        return run_send(
+            file=args.file,
+            chats=args.chat,
+            log=args.log,
+            no_log=args.no_log,
+        )
 
     parser.error(f"unknown command: {args.command}")
     return 2

@@ -10,12 +10,12 @@ Local Telegram helper.
 - Ask-time search across joined dialogs
 - Dialog and folder listing
 - Citeable hits: text, chat, link
+- Plain-text send from a file (optional posting log)
 
 ## Not in this slice
 
 - Local message index
 - Auto-join
-- Publishing
 - Monitoring
 - MCP
 

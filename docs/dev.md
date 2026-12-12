@@ -6,7 +6,8 @@
 - Deps: `requirements.txt` (`telethon`, `python-dotenv`)
 - Dev/test: `requirements-dev.txt` (`pytest`, `pytest-asyncio`)
 - Secrets: `.env` (gitignored). Session: `.data/secondary.session` (gitignored)
-- Local operator notes / curated lists: `private/` (gitignored)
+- Local operator space (gitignored): `private/` — chat lists, ad text, notes, posting log, personal scripts. Keep personal drafts out of the repo root.
+- Dev Container: commit [`.devcontainer/devcontainer.json.example`](../.devcontainer/devcontainer.json.example). Local [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) is gitignored (personal host mounts). First setup: `cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json`
 
 ## Setup
 
@@ -14,11 +15,12 @@
 pip install -r requirements.txt   # only after explicit ok / go ahead
 pip install -r requirements-dev.txt   # tests; after ok / go ahead
 cp .env.example .env              # TELEGRAM_API_ID / TELEGRAM_API_HASH from my.telegram.org
+cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json   # then add personal mounts if needed
 python -m tg_assistant auth       # interactive terminal; secondary account only
 python -m tg_assistant status
 ```
 
-`postCreateCommand` in `.devcontainer/devcontainer.json` runs `pip install -r requirements.txt` on container create.
+`postCreateCommand` in the local `.devcontainer/devcontainer.json` runs `pip install -r requirements.txt` on container create.
 
 ## Tests
 
@@ -38,6 +40,7 @@ python -m tg_assistant dialogs [--limit N]
 python -m tg_assistant folders
 python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
+python -m tg_assistant send --file PATH --chat ID_OR_USERNAME [--chat ...] [--log PATH | --no-log]
 ```
 
 | Command | stdout |
@@ -48,6 +51,7 @@ python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
 | `folders` | JSON chat folders + resolved chats |
 | `topics` | JSON forum topics in a chat |
 | `search` | JSON hits: text, chat, link |
+| `send` | JSON `posted[]` (chat, message_id, link); appends `private/posting-log.jsonl` unless `--no-log` |
 
 Machine commands print **JSON only** on stdout. Errors:
 
@@ -68,6 +72,7 @@ tg_assistant/
   folders_cmd.py      # GetDialogFilters
   topics_cmd.py       # GetForumTopics
   search_cmd.py       # scoped / SearchGlobalRequest
+  send_cmd.py         # send_message + posting-log JSONL
   links.py            # t.me deep links
   errors.py           # JSON error envelope
 ```
