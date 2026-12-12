@@ -7,6 +7,12 @@
 # Local operator notes / curated lists (not for git)
 private/
 
+# Machine-specific Dev Container (copy from .example; add personal mounts locally)
+.devcontainer/devcontainer.json
+
+# Job scanner: separate local-only git repo (commits stay local, never pushed)
+/job_scan/
+
 # Python
 __pycache__/
 *.py[cod]
