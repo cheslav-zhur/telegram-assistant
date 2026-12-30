@@ -1,21 +1,29 @@
-"""Send plain text from a file to one or more chats; append posting log."""
+"""Send text (and optional photo) from files to chats; append posting log."""
 
 from __future__ import annotations
 
 import asyncio
+import html
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from telethon import utils
 from telethon.errors import FloodWaitError, RPCError
+from telethon.tl.types import MessageEmpty
 
 from tg_assistant.client_factory import REPO_ROOT, ConfigError, build_client
 from tg_assistant.errors import emit_json, fail, ok_payload
 from tg_assistant.links import chat_username, message_link
 
-DEFAULT_LOG_PATH = REPO_ROOT / "private" / "posting-log.jsonl"
+DEFAULT_LOG_PATH = REPO_ROOT / "private" / "объявы" / "posting-log.jsonl"
+DEFAULT_DELAY_SECONDS = 45
+DEFAULT_VERIFY_AFTER_SECONDS = 3
+CAPTION_MAX_CHARS = 1024
+DEFAULT_PARSE_MODE = "html"
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def _parse_chat_ref(chat: str) -> str | int:
@@ -53,6 +61,38 @@ def _read_text_file(path: Path) -> str:
     return text
 
 
+def _require_photo_file(path: Path) -> Path:
+    if not path.is_file():
+        raise FileNotFoundError(f"Photo not found: {path}")
+    return path
+
+
+def visible_text(text: str, parse_mode: str | None) -> str:
+    if parse_mode == "html":
+        return html.unescape(_HTML_TAG_RE.sub("", text))
+    return text
+
+
+def resolve_parse_mode(raw: str | None) -> str | None:
+    if raw is None:
+        return DEFAULT_PARSE_MODE
+    value = raw.strip().lower()
+    if value in {"", "none", "plain"}:
+        return None
+    if value == "html":
+        return "html"
+    raise ValueError("parse-mode must be html or none")
+
+
+def _usable_message(message: Any, *, chat_ref: str):
+    if message is None or isinstance(message, MessageEmpty):
+        raise ValueError(
+            f"Telegram returned no usable message for {chat_ref} "
+            "(likely filtered, slowmode, or restricted)"
+        )
+    return message
+
+
 def _append_log(log_path: Path, entry: dict[str, Any]) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as fh:
@@ -65,7 +105,7 @@ def _log_entry(
     posted: dict[str, Any],
     source: str,
 ) -> dict[str, Any]:
-    return {
+    entry = {
         "posted_at": datetime.now().astimezone().isoformat(),
         "chat_id": posted["chat_id"],
         "username": posted["username"],
@@ -75,6 +115,42 @@ def _log_entry(
         "source": source,
         "by": "secondary",
     }
+    for key in (
+        "alive",
+        "photo",
+        "photo_mode",
+        "photo_message_id",
+        "photo_link",
+        "topic_id",
+    ):
+        if key in posted and posted[key] is not None:
+            entry[key] = posted[key]
+    return entry
+
+
+async def _message_alive(client, entity, message_id: int) -> bool:
+    got = await client.get_messages(entity, ids=message_id)
+    if got is None or isinstance(got, MessageEmpty):
+        return False
+    return getattr(got, "id", None) == message_id
+
+
+async def _verify_messages(
+    client,
+    entity,
+    *,
+    chat_ref: str,
+    message_ids: list[int],
+    verify_after: float,
+) -> bool:
+    await asyncio.sleep(verify_after)
+    for mid in message_ids:
+        if not await _message_alive(client, entity, mid):
+            raise ValueError(
+                f"Message {mid} in {chat_ref} disappeared after send "
+                f"(deleted or filtered; checked after {verify_after}s)"
+            )
+    return True
 
 
 async def _send_one(
@@ -84,9 +160,47 @@ async def _send_one(
     text: str,
     source: str,
     log_path: Path | None,
+    verify_after: float,
+    photo_path: Path | None,
+    parse_mode: str | None,
+    topic_id: int | None,
 ) -> dict[str, Any]:
     entity = await _resolve_chat(client, chat_ref)
-    message = await client.send_message(entity, text)
+    photo_message = None
+    photo_mode = None
+    send_kwargs: dict[str, Any] = {}
+    if parse_mode:
+        send_kwargs["parse_mode"] = parse_mode
+    if topic_id is not None:
+        send_kwargs["reply_to"] = topic_id
+
+    if photo_path is None:
+        message = _usable_message(
+            await client.send_message(entity, text, **send_kwargs),
+            chat_ref=chat_ref,
+        )
+    elif len(visible_text(text, parse_mode)) <= CAPTION_MAX_CHARS:
+        photo_mode = "caption"
+        message = _usable_message(
+            await client.send_file(
+                entity, str(photo_path), caption=text, **send_kwargs
+            ),
+            chat_ref=chat_ref,
+        )
+    else:
+        photo_mode = "split"
+        photo_kwargs: dict[str, Any] = {}
+        if topic_id is not None:
+            photo_kwargs["reply_to"] = topic_id
+        photo_message = _usable_message(
+            await client.send_file(entity, str(photo_path), **photo_kwargs),
+            chat_ref=chat_ref,
+        )
+        message = _usable_message(
+            await client.send_message(entity, text, **send_kwargs),
+            chat_ref=chat_ref,
+        )
+
     chat_id = utils.get_peer_id(entity)
     username = chat_username(entity)
     title = getattr(entity, "title", None) or getattr(entity, "first_name", None) or ""
@@ -101,8 +215,35 @@ async def _send_one(
             chat_id=chat_id,
             username=username,
         ),
+        "photo": str(photo_path) if photo_path is not None else None,
+        "photo_mode": photo_mode,
+        "photo_message_id": photo_message.id if photo_message is not None else None,
+        "photo_link": (
+            message_link(
+                message_id=photo_message.id,
+                chat_id=chat_id,
+                username=username,
+            )
+            if photo_message is not None
+            else None
+        ),
+        "topic_id": topic_id,
+        "alive": None,
         "logged": False,
     }
+
+    if verify_after > 0:
+        ids = [message.id]
+        if photo_message is not None:
+            ids.append(photo_message.id)
+        row["alive"] = await _verify_messages(
+            client,
+            entity,
+            chat_ref=chat_ref,
+            message_ids=ids,
+            verify_after=verify_after,
+        )
+
     if log_path is not None:
         _append_log(log_path, _log_entry(posted=row, source=source))
         row["logged"] = True
@@ -114,13 +255,31 @@ async def _send_async(
     file: str,
     chats: list[str],
     log_path: Path | None,
+    delay: float = DEFAULT_DELAY_SECONDS,
+    verify_after: float = DEFAULT_VERIFY_AFTER_SECONDS,
+    photo: str | None = None,
+    parse_mode: str | None = DEFAULT_PARSE_MODE,
+    topic_id: int | None = None,
 ) -> int:
     if not chats:
         return fail("other", "At least one --chat is required")
+    if delay < 0:
+        return fail("other", "Delay must be >= 0")
+    if verify_after < 0:
+        return fail("other", "Verify-after must be >= 0")
+    if topic_id is not None and topic_id < 1:
+        return fail("other", "Topic must be >= 1")
+    if topic_id is not None and len(chats) != 1:
+        return fail("other", "--topic requires exactly one --chat")
+    try:
+        parse_mode = resolve_parse_mode(parse_mode)
+    except ValueError as exc:
+        return fail("other", str(exc))
 
     path = Path(file)
     try:
         text = _read_text_file(path)
+        photo_path = _require_photo_file(Path(photo)) if photo else None
     except FileNotFoundError as exc:
         return fail("other", str(exc))
     except ValueError as exc:
@@ -142,7 +301,9 @@ async def _send_async(
                 "No usable secondary session. Run: python -m tg_assistant auth",
             )
 
-        for chat_ref in chats:
+        for index, chat_ref in enumerate(chats):
+            if index > 0 and delay > 0:
+                await asyncio.sleep(delay)
             try:
                 row = await _send_one(
                     client,
@@ -150,6 +311,10 @@ async def _send_async(
                     text=text,
                     source=source,
                     log_path=log_path,
+                    verify_after=verify_after,
+                    photo_path=photo_path,
+                    parse_mode=parse_mode,
+                    topic_id=topic_id,
                 )
             except FloodWaitError as exc:
                 return fail(
@@ -157,6 +322,9 @@ async def _send_async(
                     f"Telegram rate limit: wait {exc.seconds}s",
                     seconds=exc.seconds,
                     source=source,
+                    photo=str(photo_path) if photo_path else None,
+                    delay=delay,
+                    verify_after=verify_after,
                     count=len(posted),
                     posted=posted,
                 )
@@ -167,6 +335,9 @@ async def _send_async(
                     kind,
                     str(exc),
                     source=source,
+                    photo=str(photo_path) if photo_path else None,
+                    delay=delay,
+                    verify_after=verify_after,
                     count=len(posted),
                     posted=posted,
                 )
@@ -175,6 +346,9 @@ async def _send_async(
         emit_json(
             ok_payload(
                 source=source,
+                photo=str(photo_path) if photo_path else None,
+                delay=delay,
+                verify_after=verify_after,
                 count=len(posted),
                 posted=posted,
             )
@@ -186,6 +360,9 @@ async def _send_async(
             f"Telegram rate limit: wait {exc.seconds}s",
             seconds=exc.seconds,
             source=source,
+            photo=str(photo_path) if photo_path else None,
+            delay=delay,
+            verify_after=verify_after,
             count=len(posted),
             posted=posted,
         )
@@ -196,6 +373,9 @@ async def _send_async(
             kind,
             str(exc),
             source=source,
+            photo=str(photo_path) if photo_path else None,
+            delay=delay,
+            verify_after=verify_after,
             count=len(posted),
             posted=posted,
         )
@@ -218,11 +398,21 @@ def run_send(
     chats: list[str],
     log: str | None = None,
     no_log: bool = False,
+    delay: float = DEFAULT_DELAY_SECONDS,
+    verify_after: float = DEFAULT_VERIFY_AFTER_SECONDS,
+    photo: str | None = None,
+    parse_mode: str | None = DEFAULT_PARSE_MODE,
+    topic_id: int | None = None,
 ) -> int:
     return asyncio.run(
         _send_async(
             file=file,
             chats=chats,
             log_path=resolve_log_path(log=log, no_log=no_log),
+            delay=delay,
+            verify_after=verify_after,
+            photo=photo,
+            parse_mode=parse_mode,
+            topic_id=topic_id,
         )
     )

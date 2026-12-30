@@ -48,12 +48,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search.add_argument("--limit", type=int, default=20, help="Max hits (default 20)")
 
-    send = sub.add_parser("send", help="JSON: send plain text from a file to chat(s)")
+    send = sub.add_parser(
+        "send", help="JSON: send text from a file to chat(s), optional photo"
+    )
     send.add_argument(
         "--file",
         required=True,
         metavar="PATH",
         help="UTF-8 text file to post (e.g. private/message.txt)",
+    )
+    send.add_argument(
+        "--photo",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Optional image; caption if text ≤1024 chars, else photo then text"
+        ),
     )
     send.add_argument(
         "--chat",
@@ -68,12 +78,42 @@ def build_parser() -> argparse.ArgumentParser:
         "--log",
         default=None,
         metavar="PATH",
-        help="Append JSONL posting log here (default: private/posting-log.jsonl)",
+        help="Append JSONL posting log here (default: private/объявы/posting-log.jsonl)",
     )
     log_group.add_argument(
         "--no-log",
         action="store_true",
         help="Do not append a posting log",
+    )
+    send.add_argument(
+        "--delay",
+        type=float,
+        default=45,
+        metavar="SECONDS",
+        help="Pause between chats after each successful send (default 45; 0 to disable)",
+    )
+    send.add_argument(
+        "--verify-after",
+        type=float,
+        default=3,
+        metavar="SECONDS",
+        help=(
+            "Re-fetch the message after this many seconds; fail if gone "
+            "(default 3; 0 to skip)"
+        ),
+    )
+    send.add_argument(
+        "--parse-mode",
+        default="html",
+        choices=["html", "none"],
+        help="Telegram text formatting (default html; none for plain text)",
+    )
+    send.add_argument(
+        "--topic",
+        type=int,
+        default=None,
+        metavar="ID",
+        help="Forum topic id (requires exactly one --chat)",
     )
 
     return parser
@@ -115,7 +155,11 @@ def main(argv: list[str] | None = None) -> int:
             chats=args.chat,
             log=args.log,
             no_log=args.no_log,
+            delay=args.delay,
+            verify_after=args.verify_after,
+            photo=args.photo,
+            parse_mode=args.parse_mode,
+            topic_id=args.topic,
         )
-
     parser.error(f"unknown command: {args.command}")
     return 2

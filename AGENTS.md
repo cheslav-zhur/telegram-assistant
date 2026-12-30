@@ -18,11 +18,11 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 2. Discover surface: `folders` and/or `dialogs`; for forum groups, `topics --chat …`.
 3. Search: `python -m tg_assistant search "…" [--chat …] [--limit N]`.
 4. Cite hits with `text`, chat identity, and `link` when present.
-5. Send (only after explicit ok): `python -m tg_assistant send --file private/message.txt --chat … [--chat …]`. Default appends `private/posting-log.jsonl`; use `--no-log` or `--log PATH` when needed. On partial failure, keep `posted` from JSON — do not resend those chats.
+5. Send (only after explicit ok): `python -m tg_assistant send --file private/объявы/объява-telegram.txt [--photo PATH] --chat … [--chat …] [--topic ID]`. Optional `--photo`: caption if visible text ≤1024 chars, else photo then text. Default `--parse-mode html` (`none` for plain). Forum chats need `--topic ID` (one `--chat` only). Default appends `private/объявы/posting-log.jsonl`; `--no-log` / `--log PATH` as needed. Default `--delay 45` between chats; `--verify-after 3` re-fetches (both ids when split) and fails if deleted. On partial failure, keep `posted` — do not resend those chats.
 
 ## Curated lists / private/
 
-`private/` is gitignored operator space: curated chat lists, message text files, notes, posting log. Prefer those `--chat` ids over blind global search when the task is scoped to that list. Do not commit personal ad copy, prices, or target lists into the repo root.
+`private/` is gitignored. Ads / flea-market files live in `private/объявы/`: chat list (`barakholki.json`), ad text, notes, posting log, `chat-notes.json` (mutes / needs_photo / last_error). Before `send`, check `chat-notes.json` — skip muted chats; use `--photo` when `needs_photo`. Prefer those `--chat` ids over blind global search when scoped to that list. Do not commit personal ad copy, prices, or target lists into the repo root.
 
 ## Scope now
 

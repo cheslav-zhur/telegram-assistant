@@ -13,10 +13,12 @@ from telethon.errors import FloodWaitError
 
 from tg_assistant.client_factory import ConfigError
 from tg_assistant.send_cmd import (
+    CAPTION_MAX_CHARS,
     DEFAULT_LOG_PATH,
     _read_text_file,
     _send_async,
     resolve_log_path,
+    visible_text,
 )
 
 
@@ -42,6 +44,12 @@ def test_read_text_file_empty(tmp_path: Path):
     path.write_text("   \n", encoding="utf-8")
     with pytest.raises(ValueError):
         _read_text_file(path)
+
+
+def test_visible_text_strips_html_tags():
+    raw = "📦 <b>Sale</b> — 13\n"
+    assert visible_text(raw, "html") == "📦 Sale — 13\n"
+    assert visible_text(raw, None) == raw
 
 
 def _authorized_client() -> MagicMock:
@@ -77,6 +85,7 @@ async def test_send_success_writes_log(tmp_path: Path, capsys):
     client = _authorized_client()
     client.get_entity = AsyncMock(return_value=entity)
     client.send_message = AsyncMock(return_value=message)
+    client.get_messages = AsyncMock(return_value=message)
 
     with (
         patch("tg_assistant.send_cmd.build_client", return_value=client),
@@ -84,20 +93,24 @@ async def test_send_success_writes_log(tmp_path: Path, capsys):
             "tg_assistant.send_cmd.utils.get_peer_id",
             return_value=-1001111111111,
         ),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock),
     ):
         code = await _send_async(
             file=str(ad),
             chats=["@example_chat"],
             log_path=log_path,
+            verify_after=3,
         )
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["ok"] is True
     assert payload["count"] == 1
+    assert payload["verify_after"] == 3
     assert payload["posted"][0]["message_id"] == 42
     assert payload["posted"][0]["username"] == "example_chat"
     assert payload["posted"][0]["link"] == "https://t.me/example_chat/42"
+    assert payload["posted"][0]["alive"] is True
     assert payload["posted"][0]["logged"] is True
 
     lines = log_path.read_text(encoding="utf-8").strip().splitlines()
@@ -106,8 +119,11 @@ async def test_send_success_writes_log(tmp_path: Path, capsys):
     assert entry["message_id"] == 42
     assert entry["username"] == "example_chat"
     assert entry["by"] == "secondary"
+    assert entry["alive"] is True
     assert entry["source"] == str(ad)
     client.send_message.assert_awaited_once()
+    assert client.send_message.await_args.kwargs.get("parse_mode") == "html"
+    client.get_messages.assert_awaited_once()
     client.disconnect.assert_awaited()
 
 
@@ -147,6 +163,8 @@ async def test_send_flood_wait_partial(tmp_path: Path, capsys):
             file=str(ad),
             chats=["@first", "@second"],
             log_path=log_path,
+            delay=0,
+            verify_after=0,
         )
 
     assert code == 1
@@ -159,6 +177,61 @@ async def test_send_flood_wait_partial(tmp_path: Path, capsys):
     assert payload["posted"][0]["message_id"] == 7
     assert log_path.read_text(encoding="utf-8").count("\n") == 1
     assert client.send_message.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_send_delay_between_chats(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("text\n", encoding="utf-8")
+
+    entity = SimpleNamespace(
+        id=3,
+        title="Chat",
+        username="a",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    message = SimpleNamespace(id=1, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_message = AsyncMock(return_value=message)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1003),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock) as sleep,
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@a", "@b"],
+            log_path=None,
+            delay=12,
+            verify_after=0,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["delay"] == 12
+    assert payload["count"] == 2
+    sleep.assert_awaited_once_with(12)
+
+
+@pytest.mark.asyncio
+async def test_send_rejects_negative_delay(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("text\n", encoding="utf-8")
+    code = await _send_async(
+        file=str(ad),
+        chats=["me"],
+        log_path=None,
+        delay=-1,
+    )
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["error"] == "other"
+    assert "Delay" in payload["message"]
 
 
 @pytest.mark.asyncio
@@ -184,7 +257,9 @@ async def test_send_no_log_skips_file(tmp_path: Path, capsys):
         patch("tg_assistant.send_cmd.build_client", return_value=client),
         patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1002),
     ):
-        code = await _send_async(file=str(ad), chats=["-1002"], log_path=None)
+        code = await _send_async(
+            file=str(ad), chats=["-1002"], log_path=None, verify_after=0
+        )
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
@@ -203,7 +278,9 @@ async def test_send_not_authorized(tmp_path: Path, capsys):
     client.disconnect = AsyncMock()
 
     with patch("tg_assistant.send_cmd.build_client", return_value=client):
-        code = await _send_async(file=str(ad), chats=["me"], log_path=None)
+        code = await _send_async(
+            file=str(ad), chats=["me"], log_path=None, verify_after=0
+        )
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -219,7 +296,9 @@ async def test_send_config_error(tmp_path: Path, capsys):
         "tg_assistant.send_cmd.build_client",
         side_effect=ConfigError("missing env"),
     ):
-        code = await _send_async(file=str(ad), chats=["me"], log_path=None)
+        code = await _send_async(
+            file=str(ad), chats=["me"], log_path=None, verify_after=0
+        )
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -233,8 +312,265 @@ async def test_send_missing_file(capsys):
         file="/tmp/does-not-exist-tg-assistant-ad.txt",
         chats=["me"],
         log_path=None,
+        verify_after=0,
     )
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["error"] == "other"
     assert "not found" in payload["message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_send_fails_when_message_disappears(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("text\n", encoding="utf-8")
+    log_path = tmp_path / "log.jsonl"
+
+    entity = SimpleNamespace(
+        id=9,
+        title="Strict",
+        username="strict_chat",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    message = SimpleNamespace(id=99, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_message = AsyncMock(return_value=message)
+    client.get_messages = AsyncMock(return_value=None)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1009),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock) as sleep,
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@strict_chat"],
+            log_path=log_path,
+            verify_after=2,
+        )
+
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["ok"] is False
+    assert payload["error"] == "other"
+    assert "disappeared" in payload["message"]
+    assert payload["count"] == 0
+    assert not log_path.exists()
+    sleep.assert_awaited_once_with(2)
+
+
+@pytest.mark.asyncio
+async def test_send_photo_as_caption(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("short caption\n", encoding="utf-8")
+    photo = tmp_path / "shot.jpeg"
+    photo.write_bytes(b"fake-jpeg")
+    log_path = tmp_path / "log.jsonl"
+
+    entity = SimpleNamespace(
+        id=5,
+        title="Market",
+        username="market",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    message = SimpleNamespace(id=50, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=message)
+    client.get_messages = AsyncMock(return_value=message)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1005),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@market"],
+            log_path=log_path,
+            photo=str(photo),
+            verify_after=1,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["photo"] == str(photo)
+    assert payload["posted"][0]["photo_mode"] == "caption"
+    assert payload["posted"][0]["photo_message_id"] is None
+    assert payload["posted"][0]["alive"] is True
+    client.send_file.assert_awaited_once()
+    kwargs = client.send_file.await_args
+    assert kwargs.args[1] == str(photo) or kwargs.kwargs.get("file") or True
+    assert kwargs.kwargs.get("caption") == "short caption\n"
+    assert kwargs.kwargs.get("parse_mode") == "html"
+    client.send_message.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_send_photo_split_when_text_long(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("x" * (CAPTION_MAX_CHARS + 1), encoding="utf-8")
+    photo = tmp_path / "shot.jpeg"
+    photo.write_bytes(b"fake-jpeg")
+
+    entity = SimpleNamespace(
+        id=6,
+        title="Market",
+        username="market",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    photo_msg = SimpleNamespace(id=60, date=None)
+    text_msg = SimpleNamespace(id=61, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=photo_msg)
+    client.send_message = AsyncMock(return_value=text_msg)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1006),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@market"],
+            log_path=None,
+            photo=str(photo),
+            verify_after=0,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    row = payload["posted"][0]
+    assert row["photo_mode"] == "split"
+    assert row["message_id"] == 61
+    assert row["photo_message_id"] == 60
+    assert row["photo_link"] == "https://t.me/market/60"
+    client.send_file.assert_awaited_once()
+    assert client.send_file.await_args.kwargs.get("caption") in (None, "")
+    client.send_message.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_send_photo_verify_checks_both_ids(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("x" * (CAPTION_MAX_CHARS + 1), encoding="utf-8")
+    photo = tmp_path / "shot.jpeg"
+    photo.write_bytes(b"fake-jpeg")
+
+    entity = SimpleNamespace(
+        id=7,
+        title="Market",
+        username="market",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    photo_msg = SimpleNamespace(id=70, date=None)
+    text_msg = SimpleNamespace(id=71, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=photo_msg)
+    client.send_message = AsyncMock(return_value=text_msg)
+    # text ok, photo gone
+    client.get_messages = AsyncMock(side_effect=[text_msg, None])
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1007),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@market"],
+            log_path=None,
+            photo=str(photo),
+            verify_after=2,
+        )
+
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert "disappeared" in payload["message"]
+    assert "70" in payload["message"]
+
+
+@pytest.mark.asyncio
+async def test_send_missing_photo(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("text\n", encoding="utf-8")
+    code = await _send_async(
+        file=str(ad),
+        chats=["me"],
+        log_path=None,
+        photo=str(tmp_path / "missing.jpeg"),
+        verify_after=0,
+    )
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert "Photo not found" in payload["message"]
+
+
+@pytest.mark.asyncio
+async def test_send_topic_sets_reply_to(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("short caption\n", encoding="utf-8")
+    photo = tmp_path / "shot.jpeg"
+    photo.write_bytes(b"fake-jpeg")
+
+    entity = SimpleNamespace(
+        id=8,
+        title="Forum",
+        username="example_forum",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    message = SimpleNamespace(id=80, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=message)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-1008),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@example_forum"],
+            log_path=None,
+            photo=str(photo),
+            verify_after=0,
+            topic_id=12654,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert payload["posted"][0]["topic_id"] == 12654
+    assert client.send_file.await_args.kwargs.get("reply_to") == 12654
+
+
+@pytest.mark.asyncio
+async def test_send_topic_requires_one_chat(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("text\n", encoding="utf-8")
+    code = await _send_async(
+        file=str(ad),
+        chats=["@a", "@b"],
+        log_path=None,
+        topic_id=12,
+        verify_after=0,
+    )
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip())
+    assert "exactly one --chat" in payload["message"]

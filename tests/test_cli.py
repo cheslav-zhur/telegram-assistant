@@ -51,6 +51,12 @@ def test_send_args():
             "-1001111111111",
             "--log",
             "private/custom-log.jsonl",
+            "--delay",
+            "30",
+            "--verify-after",
+            "5",
+            "--photo",
+            "private/photo.jpeg",
         ]
     )
     assert args.command == "send"
@@ -58,6 +64,43 @@ def test_send_args():
     assert args.chat == ["@example_chat", "-1001111111111"]
     assert args.log == "private/custom-log.jsonl"
     assert args.no_log is False
+    assert args.delay == 30.0
+    assert args.verify_after == 5.0
+    assert args.photo == "private/photo.jpeg"
+    assert args.parse_mode == "html"
+    assert args.topic is None
+
+
+def test_send_topic_args():
+    args = build_parser().parse_args(
+        [
+            "send",
+            "--file",
+            "private/message.txt",
+            "--chat",
+            "@example_forum",
+            "--topic",
+            "12654",
+        ]
+    )
+    assert args.topic == 12654
+    assert args.chat == ["@example_forum"]
+
+
+def test_send_delay_default():
+    args = build_parser().parse_args(
+        ["send", "--file", "ad.txt", "--chat", "me"]
+    )
+    assert args.delay == 45.0
+    assert args.verify_after == 3.0
+    assert args.parse_mode == "html"
+
+
+def test_send_parse_mode_none():
+    args = build_parser().parse_args(
+        ["send", "--file", "ad.txt", "--chat", "me", "--parse-mode", "none"]
+    )
+    assert args.parse_mode == "none"
 
 
 def test_send_no_log():

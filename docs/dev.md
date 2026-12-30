@@ -6,7 +6,7 @@
 - Deps: `requirements.txt` (`telethon`, `python-dotenv`)
 - Dev/test: `requirements-dev.txt` (`pytest`, `pytest-asyncio`)
 - Secrets: `.env` (gitignored). Session: `.data/secondary.session` (gitignored)
-- Local operator space (gitignored): `private/` — chat lists, ad text, notes, posting log, personal scripts. Keep personal drafts out of the repo root.
+- Local operator space (gitignored): `private/` — ads/barakholki in `private/объявы/`, job lists in `private/job/`, personal scripts. Keep personal drafts out of the repo root.
 - Dev Container: commit [`.devcontainer/devcontainer.json.example`](../.devcontainer/devcontainer.json.example). Local [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) is gitignored (personal host mounts). First setup: `cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json`
 
 ## Setup
@@ -40,7 +40,7 @@ python -m tg_assistant dialogs [--limit N]
 python -m tg_assistant folders
 python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
-python -m tg_assistant send --file PATH --chat ID_OR_USERNAME [--chat ...] [--log PATH | --no-log]
+python -m tg_assistant send --file PATH [--photo PATH] --chat ID_OR_USERNAME [--chat ...] [--topic ID] [--log PATH | --no-log] [--delay SECONDS] [--verify-after SECONDS] [--parse-mode html|none]
 ```
 
 | Command | stdout |
@@ -51,7 +51,7 @@ python -m tg_assistant send --file PATH --chat ID_OR_USERNAME [--chat ...] [--lo
 | `folders` | JSON chat folders + resolved chats |
 | `topics` | JSON forum topics in a chat |
 | `search` | JSON hits: text, chat, link |
-| `send` | JSON `posted[]` (chat, message_id, link); appends `private/posting-log.jsonl` unless `--no-log` |
+| `send` | JSON `posted[]` (message_id, link, alive; optional photo_mode / photo_message_id); `--photo` caption if visible text ≤1024 else split; `--parse-mode html` by default; `--topic` for forums (one chat); `--delay` 45; `--verify-after` 3; default log `private/объявы/posting-log.jsonl` |
 
 Machine commands print **JSON only** on stdout. Errors:
 
@@ -72,7 +72,7 @@ tg_assistant/
   folders_cmd.py      # GetDialogFilters
   topics_cmd.py       # GetForumTopics
   search_cmd.py       # scoped / SearchGlobalRequest
-  send_cmd.py         # send_message + posting-log JSONL
+  send_cmd.py         # send_message / send_file + posting-log JSONL
   links.py            # t.me deep links
   errors.py           # JSON error envelope
 ```
