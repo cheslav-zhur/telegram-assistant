@@ -12,7 +12,7 @@ execution: code
 
 ## Goal Capsule
 
-- **Objective:** From Cursor, the operator can sign in a secondary Telegram account once and have the agent search messages across dialogs that account already joined, instead of hunting in the Telegram UI.
+- **Objective:** From Cursor, the operator can sign in a Telegram account once and have the agent search messages across dialogs that account already joined, instead of hunting in the Telegram UI.
 - **Means:** Local Python tools (Telethon) exposed to Cursor Agent; ask-time live Telegram search with no local message index in this slice.
 - **Product authority:** This plan owns auth + dialog listing + ask-time search only. Listings, publishing, monitoring, and semantic index are surrounding work, not active scope.
 - **Open blockers:** None.
@@ -23,18 +23,17 @@ execution: code
 
 ### Summary
 
-A local Cursor-facing assistant authenticates a secondary Telegram user account and, on demand, searches dialogs that account already has access to. Results come back to the agent with enough context to cite originals. No product catalog, no publishing, no background watchers in this slice.
+A local Cursor-facing assistant authenticates a Telegram user account and, on demand, searches dialogs that account already has access to. Results come back to the agent with enough context to cite originals. No product catalog, no publishing, no background watchers in this slice.
 
 ### Problem Frame
 
-Buyer and topic signals live in Telegram groups the operator already joined, but finding them means manual UI search. That breaks flow when the real work happens in Cursor. Automating the main personal account is an unacceptable blast radius; a secondary account plus agent-driven search is the safer first cut.
+Buyer and topic signals live in Telegram groups the operator already joined, but finding them means manual UI search. That breaks flow when the real work happens in Cursor. Agent-driven search is the first cut.
 
 ### Key Decisions
 
 - **Scope is auth + ask-time search only** (session-settled: user-directed — chosen over full sales MVP loop with CSV/listings: publish is a later brainstorm). Governs R1–R6.
 - **Ask-time live Telegram search, no local message index** (session-settled: user-approved — chosen over index-first and pinned-chat hybrid: prove Cursor→Telegram value first). Governs R4, R5.
 - **Python + Telethon for this MVP** (session-settled: user-directed — chosen over TypeScript mtcute/teleproto: mature personal-account MTProto outweighs single-language preference at start). Governs R1, R4.
-- **Secondary account only** (session-settled: user-directed — chosen over main-account automation: limit ban/session risk). Governs R1, R7.
 - **Search only dialogs already joined** (session-settled: user-directed — chosen over auto-join or curated join workflows: account membership is a precondition). Governs R3, R4.
 - **First login may require manual code/QR outside pure chat** (session-settled: user-approved — accepted as MVP friction). Governs R2.
 - **Search semantics default to Telegram native search scoped by chat when requested** (session-settled: user-approved — affirmed over recent-history scan as the default meaning of “search”). Governs R4, R5.
@@ -59,9 +58,9 @@ This plan covers **Telegram auth + ask-time search**. The broader sales/intellig
 
 ### Actors
 
-- A1. **Operator** — human using Cursor; owns the secondary Telegram account and decides which queries to run.
+- A1. **Operator** — human using Cursor; owns the Telegram account and decides which queries to run.
 - A2. **Cursor Agent** — invokes local tools and presents findings in natural language.
-- A3. **Secondary Telegram account** — MTProto user session used for all Telegram access in this product slice.
+- A3. **Telegram account** — MTProto user session used for all Telegram access in this product slice.
 
 ### Requirements
 
@@ -79,7 +78,6 @@ This plan covers **Telegram auth + ask-time search**. The broader sales/intellig
 
 **Safety**
 
-- R7. The product assumes A3 is not the operator’s primary Telegram account; tooling and docs must not encourage using the main account for this MVP.
 - R8. The system must not join new groups or bypass Telegram rate limits as part of search; FloodWait and access limits are surfaced, not worked around.
 
 ### Key Flows
@@ -88,7 +86,7 @@ This plan covers **Telegram auth + ask-time search**. The broader sales/intellig
 flowchart TB
   op[Operator in Cursor] --> agent[Cursor Agent]
   agent --> tools[Local tools]
-  tools --> tg[Telegram via secondary account]
+  tools --> tg[Telegram via user account]
   tg --> tools
   tools --> agent
   agent --> op
@@ -99,7 +97,7 @@ flowchart TB
   - **Actors:** A1, A2, A3
   - **Steps:** Agent starts auth; operator completes code/QR when prompted; session is stored for reuse; agent confirms connected identity at a safe level of detail.
   - **Outcome:** Subsequent tool calls can use A3 without repeating full login.
-  - **Covered by:** R1, R2, R7
+  - **Covered by:** R1, R2
 
 - F2. List accessible dialogs
   - **Trigger:** Operator asks what chats are available or which chats to search.
@@ -159,13 +157,12 @@ flowchart TB
 **Outside this product’s identity (this slice)**
 
 - Bot-API-only assistants that cannot act as a joined user in personal/group history
-- Using the operator’s primary Telegram account as the automation identity
 - Global Telegram search beyond what A3’s membership and Telegram APIs allow
 - VPS / always-on hosted deployment as a requirement for v1 of this slice
 
 ### Dependencies / Assumptions
 
-- Operator will use a secondary Telegram account and will already have joined target chats on that account.
+- Operator will already have joined target chats on the authenticated Telegram account.
 - Work runs locally (e.g. Cursor + local process / devcontainer); no always-on server is required for this slice.
 - Concrete first production query and chat set will be chosen at first real use; they are not fixed in this contract.
 - Telegram API credentials (api_id / api_hash) and session material stay out of git and are supplied locally.

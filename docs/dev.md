@@ -16,7 +16,7 @@ pip install -r requirements.txt   # only after explicit ok / go ahead
 pip install -r requirements-dev.txt   # tests; after ok / go ahead
 cp .env.example .env              # TELEGRAM_API_ID / TELEGRAM_API_HASH from my.telegram.org
 cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json   # then add personal mounts if needed
-python -m tg_assistant auth       # interactive terminal; secondary account only
+python -m tg_assistant auth       # interactive terminal
 python -m tg_assistant status
 ```
 

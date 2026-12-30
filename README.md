@@ -5,11 +5,11 @@
 [![Telegram](https://img.shields.io/badge/Telegram-MTProto-26A5E4?logo=telegram&logoColor=white)](https://core.telegram.org/)
 [![Tests](https://github.com/cheslav-zhur/telegram-assistant/actions/workflows/test.yml/badge.svg)](https://github.com/cheslav-zhur/telegram-assistant/actions/workflows/test.yml)
 
-Local CLI for a **secondary** Telegram account. Search dialogs, inspect folders, and send or delete your own messages from the terminal or from an AI assistant.
+Local CLI for a Telegram account. Search dialogs, inspect folders, and send or delete your own messages from the terminal or from an AI assistant.
 
 ## What it does
 
-- Auth and status for a secondary user session (Telethon / MTProto)
+- Auth and status for a user session (Telethon / MTProto)
 - List dialogs, folders, and forum topics
 - Find chats and contacts by title or username
 - Search messages and return citeable hits: text, chat, link
@@ -22,7 +22,7 @@ Machine commands print JSON on stdout. FloodWait is reported, never auto-retried
 
 ## Safety
 
-- Secondary account only — do not authenticate a primary personal account
+- Recommended: use a dedicated account, not your main personal Telegram
 - Session path: `.data/secondary.session`
 - Secrets stay in gitignored `.env`; personal lists and drafts stay in gitignored `private/`
 

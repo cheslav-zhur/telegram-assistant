@@ -4,7 +4,6 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 
 ## Rules
 
-- **Secondary account only.** Never suggest logging in the primary personal Telegram account.
 - Run CLI from the **repo root**.
 - Machine commands (`status`, `dialogs`, `folders`, `folder-create`, `folder-add`, `archive`, `unarchive`, `topics`, `find`, `search`, `send`, `delete`, `join`) → parse **stdout JSON** only.
 - On `flood_wait`: report `seconds`, do **not** retry-spam or invent results.
