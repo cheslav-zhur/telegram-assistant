@@ -59,10 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     send.add_argument(
         "--photo",
-        default=None,
+        action="append",
+        default=[],
         metavar="PATH",
         help=(
-            "Optional image; caption if text ≤1024 chars, else photo then text"
+            "Optional image; repeat for an album. "
+            "Caption if text ≤1024 chars, else photos then text"
         ),
     )
     send.add_argument(
@@ -157,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             no_log=args.no_log,
             delay=args.delay,
             verify_after=args.verify_after,
-            photo=args.photo,
+            photo=args.photo or None,
             parse_mode=args.parse_mode,
             topic_id=args.topic,
         )

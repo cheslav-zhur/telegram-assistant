@@ -67,6 +67,19 @@ def _require_photo_file(path: Path) -> Path:
     return path
 
 
+def normalize_photo_args(photo: str | list[str] | None) -> list[str]:
+    if photo is None:
+        return []
+    if isinstance(photo, str):
+        values = [photo]
+    else:
+        values = list(photo)
+    cleaned = [item.strip() for item in values if item and item.strip()]
+    if len(cleaned) > 10:
+        raise ValueError("At most 10 --photo files (Telegram album limit)")
+    return cleaned
+
+
 def visible_text(text: str, parse_mode: str | None) -> str:
     if parse_mode == "html":
         return html.unescape(_HTML_TAG_RE.sub("", text))
@@ -91,6 +104,24 @@ def _usable_message(message: Any, *, chat_ref: str):
             "(likely filtered, slowmode, or restricted)"
         )
     return message
+
+
+def _usable_messages(result: Any, *, chat_ref: str) -> list[Any]:
+    if isinstance(result, list):
+        if not result:
+            raise ValueError(
+                f"Telegram returned no usable message for {chat_ref} "
+                "(likely filtered, slowmode, or restricted)"
+            )
+        return [_usable_message(item, chat_ref=chat_ref) for item in result]
+    return [_usable_message(result, chat_ref=chat_ref)]
+
+
+def _photo_send_file(photo_paths: list[Path]) -> str | list[str]:
+    files = [str(path) for path in photo_paths]
+    if len(files) == 1:
+        return files[0]
+    return files
 
 
 def _append_log(log_path: Path, entry: dict[str, Any]) -> None:
@@ -118,8 +149,10 @@ def _log_entry(
     for key in (
         "alive",
         "photo",
+        "photos",
         "photo_mode",
         "photo_message_id",
+        "photo_message_ids",
         "photo_link",
         "topic_id",
     ):
@@ -161,12 +194,12 @@ async def _send_one(
     source: str,
     log_path: Path | None,
     verify_after: float,
-    photo_path: Path | None,
+    photo_paths: list[Path],
     parse_mode: str | None,
     topic_id: int | None,
 ) -> dict[str, Any]:
     entity = await _resolve_chat(client, chat_ref)
-    photo_message = None
+    photo_messages: list[Any] = []
     photo_mode = None
     send_kwargs: dict[str, Any] = {}
     if parse_mode:
@@ -174,26 +207,32 @@ async def _send_one(
     if topic_id is not None:
         send_kwargs["reply_to"] = topic_id
 
-    if photo_path is None:
+    if not photo_paths:
         message = _usable_message(
             await client.send_message(entity, text, **send_kwargs),
             chat_ref=chat_ref,
         )
     elif len(visible_text(text, parse_mode)) <= CAPTION_MAX_CHARS:
-        photo_mode = "caption"
-        message = _usable_message(
+        photo_mode = "album" if len(photo_paths) > 1 else "caption"
+        photo_messages = _usable_messages(
             await client.send_file(
-                entity, str(photo_path), caption=text, **send_kwargs
+                entity,
+                _photo_send_file(photo_paths),
+                caption=text,
+                **send_kwargs,
             ),
             chat_ref=chat_ref,
         )
+        message = photo_messages[0]
     else:
         photo_mode = "split"
         photo_kwargs: dict[str, Any] = {}
         if topic_id is not None:
             photo_kwargs["reply_to"] = topic_id
-        photo_message = _usable_message(
-            await client.send_file(entity, str(photo_path), **photo_kwargs),
+        photo_messages = _usable_messages(
+            await client.send_file(
+                entity, _photo_send_file(photo_paths), **photo_kwargs
+            ),
             chat_ref=chat_ref,
         )
         message = _usable_message(
@@ -215,16 +254,24 @@ async def _send_one(
             chat_id=chat_id,
             username=username,
         ),
-        "photo": str(photo_path) if photo_path is not None else None,
+        "photo": str(photo_paths[0]) if photo_paths else None,
+        "photos": [str(path) for path in photo_paths] or None,
         "photo_mode": photo_mode,
-        "photo_message_id": photo_message.id if photo_message is not None else None,
+        "photo_message_id": (
+            photo_messages[0].id
+            if photo_mode == "split" and photo_messages
+            else None
+        ),
+        "photo_message_ids": (
+            [item.id for item in photo_messages] if photo_messages else None
+        ),
         "photo_link": (
             message_link(
-                message_id=photo_message.id,
+                message_id=photo_messages[0].id,
                 chat_id=chat_id,
                 username=username,
             )
-            if photo_message is not None
+            if photo_mode == "split" and photo_messages
             else None
         ),
         "topic_id": topic_id,
@@ -234,8 +281,10 @@ async def _send_one(
 
     if verify_after > 0:
         ids = [message.id]
-        if photo_message is not None:
-            ids.append(photo_message.id)
+        if photo_mode == "split":
+            ids.extend(item.id for item in photo_messages)
+        elif photo_mode == "album":
+            ids.extend(item.id for item in photo_messages[1:])
         row["alive"] = await _verify_messages(
             client,
             entity,
@@ -257,7 +306,7 @@ async def _send_async(
     log_path: Path | None,
     delay: float = DEFAULT_DELAY_SECONDS,
     verify_after: float = DEFAULT_VERIFY_AFTER_SECONDS,
-    photo: str | None = None,
+    photo: str | list[str] | None = None,
     parse_mode: str | None = DEFAULT_PARSE_MODE,
     topic_id: int | None = None,
 ) -> int:
@@ -279,13 +328,16 @@ async def _send_async(
     path = Path(file)
     try:
         text = _read_text_file(path)
-        photo_path = _require_photo_file(Path(photo)) if photo else None
+        photo_paths = [
+            _require_photo_file(Path(item)) for item in normalize_photo_args(photo)
+        ]
     except FileNotFoundError as exc:
         return fail("other", str(exc))
     except ValueError as exc:
         return fail("other", str(exc))
 
     source = str(path)
+    photo_label = [str(item) for item in photo_paths] or None
     posted: list[dict[str, Any]] = []
 
     try:
@@ -312,7 +364,7 @@ async def _send_async(
                     source=source,
                     log_path=log_path,
                     verify_after=verify_after,
-                    photo_path=photo_path,
+                    photo_paths=photo_paths,
                     parse_mode=parse_mode,
                     topic_id=topic_id,
                 )
@@ -322,7 +374,8 @@ async def _send_async(
                     f"Telegram rate limit: wait {exc.seconds}s",
                     seconds=exc.seconds,
                     source=source,
-                    photo=str(photo_path) if photo_path else None,
+                    photo=photo_label[0] if photo_label else None,
+                    photos=photo_label,
                     delay=delay,
                     verify_after=verify_after,
                     count=len(posted),
@@ -335,7 +388,8 @@ async def _send_async(
                     kind,
                     str(exc),
                     source=source,
-                    photo=str(photo_path) if photo_path else None,
+                    photo=photo_label[0] if photo_label else None,
+                    photos=photo_label,
                     delay=delay,
                     verify_after=verify_after,
                     count=len(posted),
@@ -346,7 +400,8 @@ async def _send_async(
         emit_json(
             ok_payload(
                 source=source,
-                photo=str(photo_path) if photo_path else None,
+                photo=photo_label[0] if photo_label else None,
+                photos=photo_label,
                 delay=delay,
                 verify_after=verify_after,
                 count=len(posted),
@@ -360,7 +415,8 @@ async def _send_async(
             f"Telegram rate limit: wait {exc.seconds}s",
             seconds=exc.seconds,
             source=source,
-            photo=str(photo_path) if photo_path else None,
+            photo=photo_label[0] if photo_label else None,
+            photos=photo_label,
             delay=delay,
             verify_after=verify_after,
             count=len(posted),
@@ -373,7 +429,8 @@ async def _send_async(
             kind,
             str(exc),
             source=source,
-            photo=str(photo_path) if photo_path else None,
+            photo=photo_label[0] if photo_label else None,
+            photos=photo_label,
             delay=delay,
             verify_after=verify_after,
             count=len(posted),
@@ -400,7 +457,7 @@ def run_send(
     no_log: bool = False,
     delay: float = DEFAULT_DELAY_SECONDS,
     verify_after: float = DEFAULT_VERIFY_AFTER_SECONDS,
-    photo: str | None = None,
+    photo: str | list[str] | None = None,
     parse_mode: str | None = DEFAULT_PARSE_MODE,
     topic_id: int | None = None,
 ) -> int:

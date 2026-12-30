@@ -561,6 +561,110 @@ async def test_send_topic_sets_reply_to(tmp_path: Path, capsys):
 
 
 @pytest.mark.asyncio
+async def test_send_album_caption(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("short caption\n", encoding="utf-8")
+    mac = tmp_path / "mac.jpeg"
+    collage = tmp_path / "collage.jpeg"
+    mac.write_bytes(b"mac")
+    collage.write_bytes(b"collage")
+    log_path = tmp_path / "log.jsonl"
+
+    entity = SimpleNamespace(
+        id=11,
+        title="Market",
+        username="market",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    first = SimpleNamespace(id=110, date=None)
+    second = SimpleNamespace(id=111, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=[first, second])
+    client.get_messages = AsyncMock(side_effect=[first, second])
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-10011),
+        patch("tg_assistant.send_cmd.asyncio.sleep", new_callable=AsyncMock),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@market"],
+            log_path=log_path,
+            photo=[str(mac), str(collage)],
+            verify_after=1,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    row = payload["posted"][0]
+    assert payload["photos"] == [str(mac), str(collage)]
+    assert row["photo_mode"] == "album"
+    assert row["message_id"] == 110
+    assert row["photo_message_ids"] == [110, 111]
+    assert row["alive"] is True
+    client.send_file.assert_awaited_once()
+    assert client.send_file.await_args.args[1] == [str(mac), str(collage)]
+    assert client.send_file.await_args.kwargs.get("caption") == "short caption\n"
+    client.send_message.assert_not_called()
+    assert client.get_messages.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_send_album_split_when_text_long(tmp_path: Path, capsys):
+    ad = tmp_path / "ad.txt"
+    ad.write_text("x" * (CAPTION_MAX_CHARS + 1), encoding="utf-8")
+    mac = tmp_path / "mac.jpeg"
+    collage = tmp_path / "collage.jpeg"
+    mac.write_bytes(b"mac")
+    collage.write_bytes(b"collage")
+
+    entity = SimpleNamespace(
+        id=12,
+        title="Market",
+        username="market",
+        broadcast=False,
+        megagroup=True,
+        access_hash=1,
+    )
+    first = SimpleNamespace(id=120, date=None)
+    second = SimpleNamespace(id=121, date=None)
+    text_msg = SimpleNamespace(id=122, date=None)
+
+    client = _authorized_client()
+    client.get_entity = AsyncMock(return_value=entity)
+    client.send_file = AsyncMock(return_value=[first, second])
+    client.send_message = AsyncMock(return_value=text_msg)
+
+    with (
+        patch("tg_assistant.send_cmd.build_client", return_value=client),
+        patch("tg_assistant.send_cmd.utils.get_peer_id", return_value=-10012),
+    ):
+        code = await _send_async(
+            file=str(ad),
+            chats=["@market"],
+            log_path=None,
+            photo=[str(mac), str(collage)],
+            verify_after=0,
+        )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out.strip())
+    row = payload["posted"][0]
+    assert row["photo_mode"] == "split"
+    assert row["message_id"] == 122
+    assert row["photo_message_id"] == 120
+    assert row["photo_message_ids"] == [120, 121]
+    client.send_file.assert_awaited_once()
+    assert client.send_file.await_args.kwargs.get("caption") in (None, "")
+    client.send_message.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_send_topic_requires_one_chat(tmp_path: Path, capsys):
     ad = tmp_path / "ad.txt"
     ad.write_text("text\n", encoding="utf-8")

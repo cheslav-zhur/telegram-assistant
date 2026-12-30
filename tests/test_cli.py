@@ -66,9 +66,26 @@ def test_send_args():
     assert args.no_log is False
     assert args.delay == 30.0
     assert args.verify_after == 5.0
-    assert args.photo == "private/photo.jpeg"
+    assert args.photo == ["private/photo.jpeg"]
     assert args.parse_mode == "html"
     assert args.topic is None
+
+
+def test_send_photo_repeatable():
+    args = build_parser().parse_args(
+        [
+            "send",
+            "--file",
+            "private/message.txt",
+            "--chat",
+            "@example_chat",
+            "--photo",
+            "private/mac.jpeg",
+            "--photo",
+            "private/collage.jpeg",
+        ]
+    )
+    assert args.photo == ["private/mac.jpeg", "private/collage.jpeg"]
 
 
 def test_send_topic_args():
