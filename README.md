@@ -8,6 +8,7 @@ Local Telegram helper.
 
 - Secondary user account (MTProto / Telethon)
 - Ask-time search across joined dialogs
+- Find chats and contacts by title or username
 - Dialog and folder listing
 - Citeable hits: text, chat, link
 - Plain-text send from a file (optional posting log)

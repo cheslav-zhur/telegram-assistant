@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | topics | search | send | delete | join."""
+"""CLI entry: auth | status | dialogs | folders | topics | find | search | send | delete | join."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, ask-time search, send, delete, join)."
+            "(auth, list dialogs/folders/topics, find chats, ask-time search, send, delete, join)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -36,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional filter by topic title (Telegram server-side q)",
     )
     topics.add_argument("--limit", type=int, default=100, help="Max topics (default 100)")
+
+    find = sub.add_parser("find", help="JSON: find chats and contacts by title or username")
+    find.add_argument("query", help="Chat title or username query")
+    find.add_argument("--limit", type=int, default=20, help="Max hits (default 20)")
 
     search = sub.add_parser("search", help="JSON: native Telegram search")
     search.add_argument("query", help="Search query")
@@ -191,6 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         from tg_assistant.topics_cmd import run_topics
 
         return run_topics(chat=args.chat, query=args.query, limit=args.limit)
+    if args.command == "find":
+        from tg_assistant.find_cmd import run_find
+
+        return run_find(query=args.query, limit=args.limit)
     if args.command == "search":
         from tg_assistant.search_cmd import run_search
 

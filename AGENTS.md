@@ -6,7 +6,7 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 
 - **Secondary account only.** Never suggest logging in the primary personal Telegram account.
 - Run CLI from the **repo root**.
-- Machine commands (`status`, `dialogs`, `folders`, `topics`, `search`, `send`, `delete`, `join`) → parse **stdout JSON** only.
+- Machine commands (`status`, `dialogs`, `folders`, `topics`, `find`, `search`, `send`, `delete`, `join`) → parse **stdout JSON** only.
 - On `flood_wait`: report `seconds`, do **not** retry-spam or invent results.
 - Do **not** join new chats or bypass rate limits unless the operator explicitly says ok.
 - **Do not run `join` unless the operator explicitly says ok** (each chat / invite list).
@@ -17,8 +17,8 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 ## Workflow
 
 1. `python -m tg_assistant status` — if `not_authorized`, ask them to run `python -m tg_assistant auth` in a real terminal.
-2. Discover surface: `folders` and/or `dialogs`; for forum groups, `topics --chat …`.
-3. Search: `python -m tg_assistant search "…" [--chat …] [--limit N]`.
+2. Discover surface: `folders` and/or `dialogs`; for forum groups, `topics --chat …`. To find chats by title/username, including ones not joined: `python -m tg_assistant find "…" [--limit N]`.
+3. Search messages: `python -m tg_assistant search "…" [--chat …] [--limit N]`.
 4. Cite hits with `text`, chat identity, and `link` when present.
 5. Send (only after explicit ok): `python -m tg_assistant send --file private/объявы/объява-telegram.txt [--photo PATH] [--photo PATH] --chat … [--chat …] [--topic ID]`. Optional `--photo` (repeatable, album up to 10): caption if visible text ≤1024 chars, else photos then text. Default `--parse-mode html` (`none` for plain). Forum chats need `--topic ID` (one `--chat` only). Default appends `private/объявы/posting-log.jsonl`; `--no-log` / `--log PATH` as needed. Default `--delay 45` between chats; `--verify-after 3` re-fetches (album ids, and both ids when split) and fails if deleted. On partial failure, keep `posted` — do not resend those chats.
 6. Delete stale own posts (only after explicit ok, and only after the replacement post is verified alive): `python -m tg_assistant delete --chat … --id MESSAGE_ID [--id …]`. One chat per call. `--verify-after 3` re-fetches and fails if the message is still there.
@@ -30,4 +30,4 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 
 ## Scope now
 
-Auth + dialogs/folders/topics + ask-time search + plain-text send (with posting log) + delete own messages + join by username or invite. No local index, auto-join, monitoring, or MCP in this slice. Dev/setup details: [docs/dev.md](docs/dev.md).
+Auth + dialogs/folders/topics + find chats + ask-time search + plain-text send (with posting log) + delete own messages + join by username or invite. No local index, auto-join, monitoring, or MCP in this slice. Dev/setup details: [docs/dev.md](docs/dev.md).

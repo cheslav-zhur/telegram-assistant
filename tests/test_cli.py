@@ -3,6 +3,18 @@ import pytest
 from tg_assistant.cli import build_parser
 
 
+def test_find_args():
+    args = build_parser().parse_args(["find", "теннис дананг", "--limit", "8"])
+    assert args.command == "find"
+    assert args.query == "теннис дананг"
+    assert args.limit == 8
+
+
+def test_find_default_limit():
+    args = build_parser().parse_args(["find", "tennis"])
+    assert args.limit == 20
+
+
 def test_search_args():
     args = build_parser().parse_args(
         ["search", "iphone", "--chat", "123", "--chat", "me", "--limit", "5"]
