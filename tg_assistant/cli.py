@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | topics | search | send | delete."""
+"""CLI entry: auth | status | dialogs | folders | topics | search | send | delete | join."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, ask-time search, send, delete)."
+            "(auth, list dialogs/folders/topics, ask-time search, send, delete, join)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -147,6 +147,23 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    join = sub.add_parser("join", help="JSON: join a public chat or invite link")
+    join.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="USERNAME_OR_LINK",
+        help="Username, t.me link, or invite link (repeatable)",
+    )
+    join.add_argument(
+        "--delay",
+        type=float,
+        default=10,
+        metavar="SECONDS",
+        help="Pause between joins after each success (default 10; 0 to disable)",
+    )
+
     return parser
 
 
@@ -200,5 +217,9 @@ def main(argv: list[str] | None = None) -> int:
             ids=args.ids,
             verify_after=args.verify_after,
         )
+    if args.command == "join":
+        from tg_assistant.join_cmd import run_join
+
+        return run_join(chats=args.chat, delay=args.delay)
     parser.error(f"unknown command: {args.command}")
     return 2

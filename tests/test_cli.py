@@ -162,6 +162,33 @@ def test_delete_requires_chat_and_id():
         build_parser().parse_args(["delete", "--id", "1"])
 
 
+def test_join_args():
+    args = build_parser().parse_args(
+        [
+            "join",
+            "--chat",
+            "@example_chat",
+            "--chat",
+            "https://t.me/+AbCdEf",
+            "--delay",
+            "10",
+        ]
+    )
+    assert args.command == "join"
+    assert args.chat == ["@example_chat", "https://t.me/+AbCdEf"]
+    assert args.delay == 10.0
+
+
+def test_join_delay_default():
+    args = build_parser().parse_args(["join", "--chat", "@example_chat"])
+    assert args.delay == 10.0
+
+
+def test_join_requires_chat():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["join"])
+
+
 def test_send_log_mutex():
     with pytest.raises(SystemExit):
         build_parser().parse_args(

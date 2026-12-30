@@ -12,6 +12,7 @@ Local Telegram helper.
 - Citeable hits: text, chat, link
 - Plain-text send from a file (optional posting log)
 - Delete own messages by chat and id
+- Join a public chat or invite link
 
 ## Not in this slice
 

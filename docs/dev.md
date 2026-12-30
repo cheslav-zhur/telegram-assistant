@@ -42,6 +42,7 @@ python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
 python -m tg_assistant send --file PATH [--photo PATH ...] --chat ID_OR_USERNAME [--chat ...] [--topic ID] [--log PATH | --no-log] [--delay SECONDS] [--verify-after SECONDS] [--parse-mode html|none]
 python -m tg_assistant delete --chat ID_OR_USERNAME --id MESSAGE_ID [--id MESSAGE_ID ...] [--verify-after SECONDS]
+python -m tg_assistant join --chat USERNAME_OR_LINK [--chat ...] [--delay SECONDS]
 ```
 
 | Command | stdout |
@@ -54,6 +55,7 @@ python -m tg_assistant delete --chat ID_OR_USERNAME --id MESSAGE_ID [--id MESSAG
 | `search` | JSON hits: text, chat, link |
 | `send` | JSON `posted[]` (message_id, link, alive; optional photo_mode / photo_message_id / photos); `--photo` repeatable album, caption if visible text ≤1024 else split; `--parse-mode html` by default; `--topic` for forums (one chat); `--delay` 45; `--verify-after` 3; default log `private/объявы/posting-log.jsonl` |
 | `delete` | JSON `deleted[]` (message_id, link, already_gone, deleted, verified_gone); one `--chat`; `--id` repeatable; refuses messages that are not outgoing from this account; `--verify-after` 3 |
+| `join` | JSON `joined[]` (chat_id, username, title, link, already_member, joined); `--chat` username / t.me / invite, repeatable; `--delay` 10 |
 
 Machine commands print **JSON only** on stdout. Errors:
 
@@ -76,6 +78,7 @@ tg_assistant/
   search_cmd.py       # scoped / SearchGlobalRequest
   send_cmd.py         # send_message / send_file + posting-log JSONL
   delete_cmd.py       # delete own messages in one chat
+  join_cmd.py         # join public chats or invite links
   links.py            # t.me deep links
   errors.py           # JSON error envelope
 ```
