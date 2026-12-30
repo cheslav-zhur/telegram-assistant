@@ -10,6 +10,7 @@ Local Telegram helper.
 - Ask-time search across joined dialogs
 - Find chats and contacts by title or username
 - Dialog and folder listing
+- Create folders and add chats
 - Citeable hits: text, chat, link
 - Plain-text send from a file (optional posting log)
 - Delete own messages by chat and id

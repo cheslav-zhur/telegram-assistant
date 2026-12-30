@@ -196,6 +196,35 @@ def test_join_delay_default():
     assert args.delay == 10.0
 
 
+def test_folder_create_args():
+    args = build_parser().parse_args(
+        [
+            "folder-create",
+            "--title",
+            "Теннис",
+            "--chat",
+            "tennisdanang",
+            "--chat",
+            "bigtennisdanang",
+            "--emoticon",
+            "🎾",
+        ]
+    )
+    assert args.command == "folder-create"
+    assert args.title == "Теннис"
+    assert args.chat == ["tennisdanang", "bigtennisdanang"]
+    assert args.emoticon == "🎾"
+
+
+def test_folder_add_args():
+    args = build_parser().parse_args(
+        ["folder-add", "--folder", "Барахолки", "--chat", "@example_chat"]
+    )
+    assert args.command == "folder-add"
+    assert args.folder == "Барахолки"
+    assert args.chat == ["@example_chat"]
+
+
 def test_join_requires_chat():
     with pytest.raises(SystemExit):
         build_parser().parse_args(["join"])

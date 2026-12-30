@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | topics | find | search | send | delete | join."""
+"""CLI entry: auth | status | dialogs | folders | folder-create | folder-add | topics | find | search | send | delete | join."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, find chats, ask-time search, send, delete, join)."
+            "(auth, list dialogs/folders/topics, find chats, ask-time search, send, delete, join, edit folders)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -22,6 +22,42 @@ def build_parser() -> argparse.ArgumentParser:
     dialogs.add_argument("--limit", type=int, default=100, help="Max dialogs (default 100)")
 
     sub.add_parser("folders", help="JSON: list Telegram chat folders and their chats")
+
+    folder_create = sub.add_parser(
+        "folder-create", help="JSON: create a chat folder and include chats"
+    )
+    folder_create.add_argument("--title", required=True, help="Folder title")
+    folder_create.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Chat to include (repeatable)",
+    )
+    folder_create.add_argument(
+        "--emoticon",
+        default=None,
+        help="Optional folder emoji",
+    )
+
+    folder_add = sub.add_parser(
+        "folder-add", help="JSON: add chats to an existing folder"
+    )
+    folder_add.add_argument(
+        "--folder",
+        required=True,
+        metavar="ID_OR_TITLE",
+        help="Folder id or exact title",
+    )
+    folder_add.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Chat to add (repeatable)",
+    )
 
     topics = sub.add_parser("topics", help="JSON: list forum topics in a chat")
     topics.add_argument(
@@ -191,6 +227,18 @@ def main(argv: list[str] | None = None) -> int:
         from tg_assistant.folders_cmd import run_folders
 
         return run_folders()
+    if args.command == "folder-create":
+        from tg_assistant.folder_cmd import run_folder_create
+
+        return run_folder_create(
+            title=args.title,
+            chats=args.chat,
+            emoticon=args.emoticon,
+        )
+    if args.command == "folder-add":
+        from tg_assistant.folder_cmd import run_folder_add
+
+        return run_folder_add(folder=args.folder, chats=args.chat)
     if args.command == "topics":
         from tg_assistant.topics_cmd import run_topics
 

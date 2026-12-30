@@ -38,6 +38,8 @@ CI: [`.github/workflows/test.yml`](../.github/workflows/test.yml) runs the same 
 python -m tg_assistant status
 python -m tg_assistant dialogs [--limit N]
 python -m tg_assistant folders
+python -m tg_assistant folder-create --title TITLE --chat ID_OR_USERNAME [--chat ...] [--emoticon EMOJI]
+python -m tg_assistant folder-add --folder ID_OR_TITLE --chat ID_OR_USERNAME [--chat ...]
 python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant find "query" [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
@@ -52,6 +54,8 @@ python -m tg_assistant join --chat USERNAME_OR_LINK [--chat ...] [--delay SECOND
 | `status` | JSON identity / authorization |
 | `dialogs` | JSON dialog list |
 | `folders` | JSON chat folders + resolved chats |
+| `folder-create` | JSON created folder (id, title, chats); `--chat` repeatable; optional `--emoticon` |
+| `folder-add` | JSON `added[]` / `already[]`; `--folder` id or exact title; `--chat` repeatable |
 | `topics` | JSON forum topics in a chat |
 | `find` | JSON chats/contacts by title or username: id, title, type, username, link, joined |
 | `search` | JSON hits: text, chat, link |
@@ -76,6 +80,7 @@ tg_assistant/
   auth_cmd.py         # auth + status
   dialogs_cmd.py      # iter_dialogs
   folders_cmd.py      # GetDialogFilters
+  folder_cmd.py       # create folders / add chats
   topics_cmd.py       # GetForumTopics
   find_cmd.py         # contacts.Search for chats and usernames
   search_cmd.py       # scoped / SearchGlobalRequest
