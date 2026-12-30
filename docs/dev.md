@@ -6,7 +6,7 @@
 - Deps: `requirements.txt` (`telethon`, `python-dotenv`)
 - Dev/test: `requirements-dev.txt` (`pytest`, `pytest-asyncio`)
 - Secrets: `.env` (gitignored). Session: `.data/secondary.session` (gitignored)
-- Local operator space (gitignored): `private/` — ads/barakholki in `private/объявы/`, job lists in `private/job/`, personal scripts. Keep personal drafts out of the repo root.
+- Local operator space (gitignored): `private/` — curated lists, drafts, posting logs, personal scripts. Keep personal drafts out of the repo root.
 - Dev Container: commit [`.devcontainer/devcontainer.json.example`](../.devcontainer/devcontainer.json.example). Local [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) is gitignored (personal host mounts). First setup: `cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json`
 
 ## Setup
@@ -63,7 +63,7 @@ python -m tg_assistant join --chat USERNAME_OR_LINK [--chat ...] [--delay SECOND
 | `topics` | JSON forum topics in a chat |
 | `find` | JSON chats/contacts by title or username: id, title, type, username, link, joined |
 | `search` | JSON hits: text, chat, link |
-| `send` | JSON `posted[]` (message_id, link, alive; optional photo_mode / photo_message_id / photos); `--photo` repeatable album, caption if visible text ≤1024 else split; `--parse-mode html` by default; `--topic` for forums (one chat); `--delay` 45; `--verify-after` 3; default log `private/объявы/posting-log.jsonl` |
+| `send` | JSON `posted[]` (message_id, link, alive; optional photo_mode / photo_message_id / photos); `--photo` repeatable album, caption if visible text ≤1024 else split; `--parse-mode html` by default; `--topic` for forums (one chat); `--delay` 45; `--verify-after` 3; default log `private/posting-log.jsonl` |
 | `delete` | JSON `deleted[]` (message_id, link, already_gone, deleted, verified_gone); one `--chat`; `--id` repeatable; refuses messages that are not outgoing from this account; `--verify-after` 3 |
 | `join` | JSON `joined[]` (chat_id, username, title, link, already_member, joined); `--chat` username / t.me / invite, repeatable; `--delay` 10 |
 

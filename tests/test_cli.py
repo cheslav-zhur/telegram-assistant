@@ -4,14 +4,14 @@ from tg_assistant.cli import build_parser
 
 
 def test_find_args():
-    args = build_parser().parse_args(["find", "теннис дананг", "--limit", "8"])
+    args = build_parser().parse_args(["find", "example market", "--limit", "8"])
     assert args.command == "find"
-    assert args.query == "теннис дананг"
+    assert args.query == "example market"
     assert args.limit == 8
 
 
 def test_find_default_limit():
-    args = build_parser().parse_args(["find", "tennis"])
+    args = build_parser().parse_args(["find", "market"])
     assert args.limit == 20
 
 
@@ -92,12 +92,12 @@ def test_send_photo_repeatable():
             "--chat",
             "@example_chat",
             "--photo",
-            "private/mac.jpeg",
+            "private/photo-a.jpeg",
             "--photo",
-            "private/collage.jpeg",
+            "private/photo-b.jpeg",
         ]
     )
-    assert args.photo == ["private/mac.jpeg", "private/collage.jpeg"]
+    assert args.photo == ["private/photo-a.jpeg", "private/photo-b.jpeg"]
 
 
 def test_send_topic_args():
@@ -109,10 +109,10 @@ def test_send_topic_args():
             "--chat",
             "@example_forum",
             "--topic",
-            "12654",
+            "42",
         ]
     )
-    assert args.topic == 12654
+    assert args.topic == 42
     assert args.chat == ["@example_forum"]
 
 
@@ -201,36 +201,36 @@ def test_folder_create_args():
         [
             "folder-create",
             "--title",
-            "Теннис",
+            "Market",
             "--chat",
-            "tennisdanang",
+            "example_chat",
             "--chat",
-            "bigtennisdanang",
+            "other_chat",
             "--emoticon",
-            "🎾",
+            "📁",
         ]
     )
     assert args.command == "folder-create"
-    assert args.title == "Теннис"
-    assert args.chat == ["tennisdanang", "bigtennisdanang"]
-    assert args.emoticon == "🎾"
+    assert args.title == "Market"
+    assert args.chat == ["example_chat", "other_chat"]
+    assert args.emoticon == "📁"
 
 
 def test_folder_add_args():
     args = build_parser().parse_args(
-        ["folder-add", "--folder", "Барахолки", "--chat", "@example_chat"]
+        ["folder-add", "--folder", "Market", "--chat", "@example_chat"]
     )
     assert args.command == "folder-add"
-    assert args.folder == "Барахолки"
+    assert args.folder == "Market"
     assert args.chat == ["@example_chat"]
 
 
 def test_archive_args():
     args = build_parser().parse_args(
-        ["archive", "--chat", "tennisdanang", "--chat", "danangpickleball"]
+        ["archive", "--chat", "example_chat", "--chat", "other_chat"]
     )
     assert args.command == "archive"
-    assert args.chat == ["tennisdanang", "danangpickleball"]
+    assert args.chat == ["example_chat", "other_chat"]
 
 
 def test_unarchive_requires_chat():

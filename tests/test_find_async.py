@@ -41,8 +41,8 @@ def _channel(*, channel_id: int, title: str, username: str) -> MagicMock:
 
 
 def test_hits_from_found_marks_joined_and_global():
-    joined = _channel(channel_id=111, title="Joined Tennis", username="joined_tennis")
-    other = _channel(channel_id=222, title="Other Tennis", username="other_tennis")
+    joined = _channel(channel_id=111, title="Joined Market", username="joined_market")
+    other = _channel(channel_id=222, title="Other Market", username="other_market")
     result = SimpleNamespace(
         my_results=[PeerChannel(channel_id=111)],
         results=[PeerChannel(channel_id=222), PeerChannel(channel_id=111)],
@@ -53,16 +53,16 @@ def test_hits_from_found_marks_joined_and_global():
     with patch("tg_assistant.find_cmd.utils.get_peer_id", side_effect=[-100111, -100222]):
         hits = _hits_from_found(result, limit=20)
 
-    assert [h["username"] for h in hits] == ["joined_tennis", "other_tennis"]
+    assert [h["username"] for h in hits] == ["joined_market", "other_market"]
     assert hits[0]["joined"] is True
     assert hits[1]["joined"] is False
-    assert hits[0]["link"] == "https://t.me/joined_tennis"
+    assert hits[0]["link"] == "https://t.me/joined_market"
     assert hits[1]["type"] == "supergroup"
 
 
 @pytest.mark.asyncio
 async def test_find_returns_hits(capsys):
-    entity = _channel(channel_id=1111111111, title="Tennis Danang", username="tennisdanang")
+    entity = _channel(channel_id=1111111111, title="Example Market", username="example_chat")
     client = FakeClient()
     client.request.return_value = SimpleNamespace(
         my_results=[PeerChannel(channel_id=1111111111)],
@@ -75,14 +75,14 @@ async def test_find_returns_hits(capsys):
         patch("tg_assistant.find_cmd.build_client", return_value=client),
         patch("tg_assistant.find_cmd.utils.get_peer_id", return_value=-1001111111111),
     ):
-        code = await _find_async(query="теннис дананг", limit=10)
+        code = await _find_async(query="example market", limit=10)
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["ok"] is True
     assert payload["count"] == 1
     hit = payload["hits"][0]
-    assert hit["username"] == "tennisdanang"
+    assert hit["username"] == "example_chat"
     assert hit["joined"] is True
     client.disconnect.assert_awaited()
 
@@ -101,7 +101,7 @@ async def test_find_flood_wait(capsys):
     client.request.side_effect = FloodWaitError(request=None, capture=11)
 
     with patch("tg_assistant.find_cmd.build_client", return_value=client):
-        code = await _find_async(query="tennis", limit=5)
+        code = await _find_async(query="market", limit=5)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -115,7 +115,7 @@ async def test_find_not_authorized(capsys):
     client.is_user_authorized.return_value = False
 
     with patch("tg_assistant.find_cmd.build_client", return_value=client):
-        code = await _find_async(query="tennis", limit=5)
+        code = await _find_async(query="market", limit=5)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -128,7 +128,7 @@ async def test_find_config_error(capsys):
         "tg_assistant.find_cmd.build_client",
         side_effect=ConfigError("missing env"),
     ):
-        code = await _find_async(query="tennis", limit=5)
+        code = await _find_async(query="market", limit=5)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())

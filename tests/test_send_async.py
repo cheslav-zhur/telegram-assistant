@@ -551,23 +551,23 @@ async def test_send_topic_sets_reply_to(tmp_path: Path, capsys):
             log_path=None,
             photo=str(photo),
             verify_after=0,
-            topic_id=12654,
+            topic_id=42,
         )
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
-    assert payload["posted"][0]["topic_id"] == 12654
-    assert client.send_file.await_args.kwargs.get("reply_to") == 12654
+    assert payload["posted"][0]["topic_id"] == 42
+    assert client.send_file.await_args.kwargs.get("reply_to") == 42
 
 
 @pytest.mark.asyncio
 async def test_send_album_caption(tmp_path: Path, capsys):
     ad = tmp_path / "ad.txt"
     ad.write_text("short caption\n", encoding="utf-8")
-    mac = tmp_path / "mac.jpeg"
-    collage = tmp_path / "collage.jpeg"
-    mac.write_bytes(b"mac")
-    collage.write_bytes(b"collage")
+    photo_a = tmp_path / "photo-a.jpeg"
+    photo_b = tmp_path / "photo-b.jpeg"
+    photo_a.write_bytes(b"photo-a")
+    photo_b.write_bytes(b"photo-b")
     log_path = tmp_path / "log.jsonl"
 
     entity = SimpleNamespace(
@@ -595,20 +595,20 @@ async def test_send_album_caption(tmp_path: Path, capsys):
             file=str(ad),
             chats=["@market"],
             log_path=log_path,
-            photo=[str(mac), str(collage)],
+            photo=[str(photo_a), str(photo_b)],
             verify_after=1,
         )
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     row = payload["posted"][0]
-    assert payload["photos"] == [str(mac), str(collage)]
+    assert payload["photos"] == [str(photo_a), str(photo_b)]
     assert row["photo_mode"] == "album"
     assert row["message_id"] == 110
     assert row["photo_message_ids"] == [110, 111]
     assert row["alive"] is True
     client.send_file.assert_awaited_once()
-    assert client.send_file.await_args.args[1] == [str(mac), str(collage)]
+    assert client.send_file.await_args.args[1] == [str(photo_a), str(photo_b)]
     assert client.send_file.await_args.kwargs.get("caption") == "short caption\n"
     client.send_message.assert_not_called()
     assert client.get_messages.await_count == 2
@@ -618,10 +618,10 @@ async def test_send_album_caption(tmp_path: Path, capsys):
 async def test_send_album_split_when_text_long(tmp_path: Path, capsys):
     ad = tmp_path / "ad.txt"
     ad.write_text("x" * (CAPTION_MAX_CHARS + 1), encoding="utf-8")
-    mac = tmp_path / "mac.jpeg"
-    collage = tmp_path / "collage.jpeg"
-    mac.write_bytes(b"mac")
-    collage.write_bytes(b"collage")
+    photo_a = tmp_path / "photo-a.jpeg"
+    photo_b = tmp_path / "photo-b.jpeg"
+    photo_a.write_bytes(b"photo-a")
+    photo_b.write_bytes(b"photo-b")
 
     entity = SimpleNamespace(
         id=12,
@@ -648,7 +648,7 @@ async def test_send_album_split_when_text_long(tmp_path: Path, capsys):
             file=str(ad),
             chats=["@market"],
             log_path=None,
-            photo=[str(mac), str(collage)],
+            photo=[str(photo_a), str(photo_b)],
             verify_after=0,
         )
 

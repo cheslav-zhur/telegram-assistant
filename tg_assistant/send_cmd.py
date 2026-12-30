@@ -18,7 +18,7 @@ from tg_assistant.client_factory import REPO_ROOT, ConfigError, build_client
 from tg_assistant.errors import emit_json, fail, ok_payload
 from tg_assistant.links import chat_username, message_link
 
-DEFAULT_LOG_PATH = REPO_ROOT / "private" / "объявы" / "posting-log.jsonl"
+DEFAULT_LOG_PATH = REPO_ROOT / "private" / "posting-log.jsonl"
 DEFAULT_DELAY_SECONDS = 45
 DEFAULT_VERIFY_AFTER_SECONDS = 3
 CAPTION_MAX_CHARS = 1024

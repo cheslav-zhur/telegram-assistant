@@ -144,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--log",
         default=None,
         metavar="PATH",
-        help="Append JSONL posting log here (default: private/объявы/posting-log.jsonl)",
+        help="Append JSONL posting log here (default: private/posting-log.jsonl)",
     )
     log_group.add_argument(
         "--no-log",

@@ -27,8 +27,8 @@ def _channel(*, channel_id: int, title: str, forum: bool) -> Channel:
 
 
 def test_parse_chat_ref_int_and_title():
-    assert _parse_chat_ref("-1001842693478") == -1001842693478
-    assert _parse_chat_ref(" 🌈Everywhere ") == "🌈Everywhere"
+    assert _parse_chat_ref("-1001111111111") == -1001111111111
+    assert _parse_chat_ref(" Example Forum ") == "Example Forum"
 
 
 @pytest.mark.asyncio
@@ -78,7 +78,7 @@ async def test_topics_not_forum(capsys):
 
 @pytest.mark.asyncio
 async def test_topics_success(capsys):
-    entity = _channel(channel_id=1842693478, title="Everywhere", forum=True)
+    entity = _channel(channel_id=1111111111, title="Example Forum", forum=True)
     client = MagicMock()
     client.connect = AsyncMock()
     client.is_user_authorized = AsyncMock(return_value=True)
@@ -97,34 +97,34 @@ async def test_topics_success(capsys):
             AsyncMock(
                 return_value=[
                     {
-                        "id": 194,
-                        "title": "Vietnam",
-                        "top_message": 57703,
+                        "id": 42,
+                        "title": "General",
+                        "top_message": 100,
                         "closed": False,
-                        "link": "https://t.me/c/1842693478/194",
+                        "link": "https://t.me/c/1111111111/42",
                     }
                 ]
             ),
         ),
-        patch("tg_assistant.topics_cmd.utils.get_peer_id", return_value=-1001842693478),
+        patch("tg_assistant.topics_cmd.utils.get_peer_id", return_value=-1001111111111),
     ):
-        code = await _topics_async(chat="-1001842693478", query="vietnam", limit=5)
+        code = await _topics_async(chat="-1001111111111", query="general", limit=5)
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["ok"] is True
     assert payload["forum"] is True
-    assert payload["chat_id"] == -1001842693478
-    assert payload["query"] == "vietnam"
+    assert payload["chat_id"] == -1001111111111
+    assert payload["query"] == "general"
     assert payload["count"] == 1
-    assert payload["topics"][0]["id"] == 194
-    assert payload["topics"][0]["title"] == "Vietnam"
+    assert payload["topics"][0]["id"] == 42
+    assert payload["topics"][0]["title"] == "General"
     client.disconnect.assert_awaited()
 
 
 @pytest.mark.asyncio
 async def test_topics_flood_wait(capsys):
-    entity = _channel(channel_id=1842693478, title="Everywhere", forum=True)
+    entity = _channel(channel_id=1111111111, title="Example Forum", forum=True)
     client = MagicMock()
     client.connect = AsyncMock()
     client.is_user_authorized = AsyncMock(return_value=True)
@@ -138,13 +138,13 @@ async def test_topics_flood_wait(capsys):
             "tg_assistant.topics_cmd._resolve_chat",
             AsyncMock(return_value=entity),
         ),
-        patch("tg_assistant.topics_cmd.utils.get_peer_id", return_value=-1001842693478),
+        patch("tg_assistant.topics_cmd.utils.get_peer_id", return_value=-1001111111111),
         patch(
             "tg_assistant.topics_cmd._list_topics",
             AsyncMock(side_effect=FloodWaitError(request=None, capture=9)),
         ),
     ):
-        code = await _topics_async(chat="-1001842693478", query=None, limit=5)
+        code = await _topics_async(chat="-1001111111111", query=None, limit=5)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -169,7 +169,7 @@ async def test_list_topics_paginates_until_limit():
     rows = await _list_topics(
         client,
         peer="peer",
-        chat_id=-1001842693478,
+        chat_id=-1001111111111,
         username=None,
         query=None,
         limit=101,
@@ -178,5 +178,5 @@ async def test_list_topics_paginates_until_limit():
     assert rows[0]["id"] == 1
     assert rows[-1]["id"] == 101
     assert rows[-1]["closed"] is True
-    assert rows[0]["link"] == "https://t.me/c/1842693478/1"
+    assert rows[0]["link"] == "https://t.me/c/1111111111/1"
     assert client.await_count == 2

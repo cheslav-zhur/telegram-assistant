@@ -42,13 +42,13 @@ def _entity(chat_id: int, title: str, username: str) -> SimpleNamespace:
 
 
 def test_next_folder_id_skips_used():
-    filters = [SimpleNamespace(id=2), SimpleNamespace(id=144)]
+    filters = [SimpleNamespace(id=2), SimpleNamespace(id=7)]
     assert _next_folder_id(filters) == 3
 
 
 @pytest.mark.asyncio
 async def test_folder_create(capsys):
-    entity = _entity(1111111111, "Tennis Danang", "tennisdanang")
+    entity = _entity(1111111111, "Example Market", "example_chat")
     peer = SimpleNamespace(channel_id=1111111111)
     client = FakeClient()
     client.get_entity.return_value = entity
@@ -68,17 +68,17 @@ async def test_folder_create(capsys):
         patch("tg_assistant.folder_cmd.utils.get_peer_id", return_value=-1001111111111),
     ):
         code = await _create_async(
-            title="Теннис",
-            chats=["tennisdanang"],
-            emoticon="🎾",
+            title="Market",
+            chats=["example_chat"],
+            emoticon="📁",
         )
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["ok"] is True
-    assert payload["folder"]["title"] == "Теннис"
+    assert payload["folder"]["title"] == "Market"
     assert payload["folder"]["id"] == 2
-    assert payload["folder"]["chats"][0]["username"] == "tennisdanang"
+    assert payload["folder"]["chats"][0]["username"] == "example_chat"
     update = client.request.await_args_list[-1].args[0]
     assert isinstance(update, UpdateDialogFilterRequest)
     assert isinstance(update.filter, DialogFilter)
@@ -88,8 +88,8 @@ async def test_folder_create(capsys):
 @pytest.mark.asyncio
 async def test_folder_create_duplicate_title(capsys):
     existing = DialogFilter(
-        id=144,
-        title=TextWithEntities(text="Теннис", entities=[]),
+        id=7,
+        title=TextWithEntities(text="Market", entities=[]),
         pinned_peers=[],
         include_peers=[],
         exclude_peers=[],
@@ -98,7 +98,7 @@ async def test_folder_create_duplicate_title(capsys):
     client.request.return_value = SimpleNamespace(filters=[existing])
 
     with patch("tg_assistant.folder_cmd.build_client", return_value=client):
-        code = await _create_async(title="Теннис", chats=["tennisdanang"], emoticon=None)
+        code = await _create_async(title="Market", chats=["example_chat"], emoticon=None)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -108,11 +108,11 @@ async def test_folder_create_duplicate_title(capsys):
 @pytest.mark.asyncio
 async def test_folder_add(capsys):
     existing_peer = SimpleNamespace(channel_id=1)
-    new_entity = _entity(222, "New Tennis", "bigtennisdanang")
+    new_entity = _entity(222, "Other Market", "other_chat")
     new_peer = SimpleNamespace(channel_id=222)
     existing = DialogFilter(
         id=7,
-        title=TextWithEntities(text="Теннис", entities=[]),
+        title=TextWithEntities(text="Market", entities=[]),
         pinned_peers=[],
         include_peers=[existing_peer],
         exclude_peers=[],
@@ -139,12 +139,12 @@ async def test_folder_add(capsys):
             side_effect=lambda obj: -1001 if obj is existing_peer else -100222,
         ),
     ):
-        code = await _add_async(folder="Теннис", chats=["bigtennisdanang"])
+        code = await _add_async(folder="Market", chats=["other_chat"])
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
     assert payload["added_count"] == 1
-    assert payload["added"][0]["username"] == "bigtennisdanang"
+    assert payload["added"][0]["username"] == "other_chat"
 
 
 @pytest.mark.asyncio
@@ -153,7 +153,7 @@ async def test_folder_create_flood_wait(capsys):
     client.request.side_effect = FloodWaitError(request=None, capture=9)
 
     with patch("tg_assistant.folder_cmd.build_client", return_value=client):
-        code = await _create_async(title="Теннис", chats=["tennisdanang"], emoticon=None)
+        code = await _create_async(title="Market", chats=["example_chat"], emoticon=None)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -167,7 +167,7 @@ async def test_folder_create_config_error(capsys):
         "tg_assistant.folder_cmd.build_client",
         side_effect=ConfigError("missing env"),
     ):
-        code = await _create_async(title="Теннис", chats=["tennisdanang"], emoticon=None)
+        code = await _create_async(title="Market", chats=["example_chat"], emoticon=None)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())

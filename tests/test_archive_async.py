@@ -34,8 +34,8 @@ class FakeClient:
 def _entity() -> SimpleNamespace:
     return SimpleNamespace(
         id=1111111111,
-        title="Tennis Danang",
-        username="tennisdanang",
+        title="Example Market",
+        username="example_chat",
         first_name=None,
     )
 
@@ -60,7 +60,7 @@ async def test_archive_chat(capsys):
             return_value=-1001111111111,
         ),
     ):
-        code = await _move_async(chats=["tennisdanang"], folder_id=ARCHIVE_FOLDER_ID)
+        code = await _move_async(chats=["example_chat"], folder_id=ARCHIVE_FOLDER_ID)
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
@@ -85,7 +85,7 @@ async def test_archive_already_archived(capsys):
             return_value=-1001111111111,
         ),
     ):
-        code = await _move_async(chats=["tennisdanang"], folder_id=ARCHIVE_FOLDER_ID)
+        code = await _move_async(chats=["example_chat"], folder_id=ARCHIVE_FOLDER_ID)
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
@@ -113,7 +113,7 @@ async def test_unarchive_chat(capsys):
             return_value=-1001111111111,
         ),
     ):
-        code = await _move_async(chats=["tennisdanang"], folder_id=MAIN_FOLDER_ID)
+        code = await _move_async(chats=["example_chat"], folder_id=MAIN_FOLDER_ID)
 
     assert code == 0
     payload = json.loads(capsys.readouterr().out.strip())
@@ -135,7 +135,7 @@ async def test_archive_flood_wait(capsys):
             return_value=-1001111111111,
         ),
     ):
-        code = await _move_async(chats=["tennisdanang"], folder_id=ARCHIVE_FOLDER_ID)
+        code = await _move_async(chats=["example_chat"], folder_id=ARCHIVE_FOLDER_ID)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())
@@ -149,7 +149,7 @@ async def test_archive_config_error(capsys):
         "tg_assistant.archive_cmd.build_client",
         side_effect=ConfigError("missing env"),
     ):
-        code = await _move_async(chats=["tennisdanang"], folder_id=ARCHIVE_FOLDER_ID)
+        code = await _move_async(chats=["example_chat"], folder_id=ARCHIVE_FOLDER_ID)
 
     assert code == 1
     payload = json.loads(capsys.readouterr().out.strip())

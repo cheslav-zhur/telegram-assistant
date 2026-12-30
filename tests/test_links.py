@@ -22,12 +22,12 @@ def test_message_link_unsupported_peer():
 
 def test_topic_link_private_and_username():
     assert (
-        topic_link(topic_id=194, chat_id=-1001842693478)
-        == "https://t.me/c/1842693478/194"
+        topic_link(topic_id=42, chat_id=-1001111111111)
+        == "https://t.me/c/1111111111/42"
     )
     assert (
-        topic_link(topic_id=194, chat_id=-1001842693478, username="everywhere")
-        == "https://t.me/everywhere/194"
+        topic_link(topic_id=42, chat_id=-1001111111111, username="example_forum")
+        == "https://t.me/example_forum/42"
     )
 
 
