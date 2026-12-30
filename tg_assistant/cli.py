@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | folder-create | folder-add | topics | find | search | send | delete | join."""
+"""CLI entry: auth | status | dialogs | folders | folder-create | folder-add | archive | unarchive | topics | find | search | send | delete | join."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, find chats, ask-time search, send, delete, join, edit folders)."
+            "(auth, list dialogs/folders/topics, find chats, ask-time search, send, delete, join, edit folders, archive)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -57,6 +57,30 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         metavar="ID_OR_USERNAME",
         help="Chat to add (repeatable)",
+    )
+
+    archive = sub.add_parser(
+        "archive", help="JSON: archive chats so they leave the main list"
+    )
+    archive.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Chat to archive (repeatable)",
+    )
+
+    unarchive = sub.add_parser(
+        "unarchive", help="JSON: move archived chats back to the main list"
+    )
+    unarchive.add_argument(
+        "--chat",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Chat to unarchive (repeatable)",
     )
 
     topics = sub.add_parser("topics", help="JSON: list forum topics in a chat")
@@ -239,6 +263,14 @@ def main(argv: list[str] | None = None) -> int:
         from tg_assistant.folder_cmd import run_folder_add
 
         return run_folder_add(folder=args.folder, chats=args.chat)
+    if args.command == "archive":
+        from tg_assistant.archive_cmd import run_archive
+
+        return run_archive(chats=args.chat)
+    if args.command == "unarchive":
+        from tg_assistant.archive_cmd import run_unarchive
+
+        return run_unarchive(chats=args.chat)
     if args.command == "topics":
         from tg_assistant.topics_cmd import run_topics
 

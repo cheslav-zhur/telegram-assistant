@@ -40,6 +40,8 @@ python -m tg_assistant dialogs [--limit N]
 python -m tg_assistant folders
 python -m tg_assistant folder-create --title TITLE --chat ID_OR_USERNAME [--chat ...] [--emoticon EMOJI]
 python -m tg_assistant folder-add --folder ID_OR_TITLE --chat ID_OR_USERNAME [--chat ...]
+python -m tg_assistant archive --chat ID_OR_USERNAME [--chat ...]
+python -m tg_assistant unarchive --chat ID_OR_USERNAME [--chat ...]
 python -m tg_assistant topics --chat ID_OR_USERNAME [--query TEXT] [--limit N]
 python -m tg_assistant find "query" [--limit N]
 python -m tg_assistant search "query" [--chat ID_OR_USERNAME ...] [--limit N]
@@ -56,6 +58,8 @@ python -m tg_assistant join --chat USERNAME_OR_LINK [--chat ...] [--delay SECOND
 | `folders` | JSON chat folders + resolved chats |
 | `folder-create` | JSON created folder (id, title, chats); `--chat` repeatable; optional `--emoticon` |
 | `folder-add` | JSON `added[]` / `already[]`; `--folder` id or exact title; `--chat` repeatable |
+| `archive` | JSON `chats[]` (id, title, username, archived, already); `--chat` repeatable; moves dialogs to Telegram archive |
+| `unarchive` | JSON `chats[]`; `--chat` repeatable; moves dialogs back to the main list |
 | `topics` | JSON forum topics in a chat |
 | `find` | JSON chats/contacts by title or username: id, title, type, username, link, joined |
 | `search` | JSON hits: text, chat, link |
@@ -81,6 +85,7 @@ tg_assistant/
   dialogs_cmd.py      # iter_dialogs
   folders_cmd.py      # GetDialogFilters
   folder_cmd.py       # create folders / add chats
+  archive_cmd.py      # archive / unarchive dialogs
   topics_cmd.py       # GetForumTopics
   find_cmd.py         # contacts.Search for chats and usernames
   search_cmd.py       # scoped / SearchGlobalRequest

@@ -225,6 +225,19 @@ def test_folder_add_args():
     assert args.chat == ["@example_chat"]
 
 
+def test_archive_args():
+    args = build_parser().parse_args(
+        ["archive", "--chat", "tennisdanang", "--chat", "danangpickleball"]
+    )
+    assert args.command == "archive"
+    assert args.chat == ["tennisdanang", "danangpickleball"]
+
+
+def test_unarchive_requires_chat():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["unarchive"])
+
+
 def test_join_requires_chat():
     with pytest.raises(SystemExit):
         build_parser().parse_args(["join"])

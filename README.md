@@ -11,6 +11,7 @@ Local Telegram helper.
 - Find chats and contacts by title or username
 - Dialog and folder listing
 - Create folders and add chats
+- Archive and unarchive chats
 - Citeable hits: text, chat, link
 - Plain-text send from a file (optional posting log)
 - Delete own messages by chat and id

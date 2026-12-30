@@ -6,13 +6,14 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 
 - **Secondary account only.** Never suggest logging in the primary personal Telegram account.
 - Run CLI from the **repo root**.
-- Machine commands (`status`, `dialogs`, `folders`, `folder-create`, `folder-add`, `topics`, `find`, `search`, `send`, `delete`, `join`) → parse **stdout JSON** only.
+- Machine commands (`status`, `dialogs`, `folders`, `folder-create`, `folder-add`, `archive`, `unarchive`, `topics`, `find`, `search`, `send`, `delete`, `join`) → parse **stdout JSON** only.
 - On `flood_wait`: report `seconds`, do **not** retry-spam or invent results.
 - Do **not** join new chats or bypass rate limits unless the operator explicitly says ok.
 - **Do not run `join` unless the operator explicitly says ok** (each chat / invite list).
 - **Do not run `send` unless the operator explicitly says ok** (each batch / target list).
 - **Do not run `delete` unless the operator explicitly says ok** (each chat / id list). Only own outgoing messages.
 - **Do not run `folder-create` or `folder-add` unless the operator explicitly says ok** (each folder / chat list).
+- **Do not run `archive` or `unarchive` unless the operator explicitly says ok** (each chat list).
 - Do not read or commit `.env`, `.data/`, or secrets. `private/` is local operator space (gitignored); use it when they point you there.
 
 ## Workflow
@@ -25,6 +26,7 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 6. Delete stale own posts (only after explicit ok, and only after the replacement post is verified alive): `python -m tg_assistant delete --chat … --id MESSAGE_ID [--id …]`. One chat per call. `--verify-after 3` re-fetches and fails if the message is still there.
 7. Join (only after explicit ok): `python -m tg_assistant join --chat USERNAME_OR_LINK [--chat …]`. Username, `t.me` link, or invite link. Default `--delay 10` between chats. Already a member → `already_member: true`.
 8. Folders (only after explicit ok): `python -m tg_assistant folder-create --title … --chat … [--chat …] [--emoticon …]`; add chats with `python -m tg_assistant folder-add --folder ID_OR_TITLE --chat … [--chat …]`.
+9. Archive (only after explicit ok): `python -m tg_assistant archive --chat … [--chat …]` hides chats from the main list; `unarchive` puts them back. Custom folders still show archived chats.
 
 ## Curated lists / private/
 
@@ -32,4 +34,4 @@ You help the operator search Telegram from Cursor via the local CLI. Prefer aski
 
 ## Scope now
 
-Auth + dialogs/folders/topics + find chats + ask-time search + plain-text send (with posting log) + delete own messages + join by username or invite + create folders and add chats. No local index, auto-join, monitoring, or MCP in this slice. Dev/setup details: [docs/dev.md](docs/dev.md).
+Auth + dialogs/folders/topics + find chats + ask-time search + plain-text send (with posting log) + delete own messages + join by username or invite + create folders and add chats + archive/unarchive. No local index, auto-join, monitoring, or MCP in this slice. Dev/setup details: [docs/dev.md](docs/dev.md).
