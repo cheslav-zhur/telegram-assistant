@@ -1,4 +1,4 @@
-"""CLI entry: auth | status | dialogs | folders | topics | search | send."""
+"""CLI entry: auth | status | dialogs | folders | topics | search | send | delete."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m tg_assistant",
         description=(
             "Local Telegram tools for a SECONDARY user account "
-            "(auth, list dialogs/folders/topics, ask-time search, send)."
+            "(auth, list dialogs/folders/topics, ask-time search, send, delete)."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -118,6 +118,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="Forum topic id (requires exactly one --chat)",
     )
 
+    delete = sub.add_parser(
+        "delete", help="JSON: delete own messages in one chat"
+    )
+    delete.add_argument(
+        "--chat",
+        required=True,
+        metavar="ID_OR_USERNAME",
+        help="Target chat id, username, or title",
+    )
+    delete.add_argument(
+        "--id",
+        dest="ids",
+        action="append",
+        type=int,
+        required=True,
+        metavar="MESSAGE_ID",
+        help="Outgoing message id to delete (repeatable)",
+    )
+    delete.add_argument(
+        "--verify-after",
+        type=float,
+        default=3,
+        metavar="SECONDS",
+        help=(
+            "Re-fetch each deleted message after this many seconds; "
+            "fail if still present (default 3; 0 to skip)"
+        ),
+    )
+
     return parser
 
 
@@ -162,6 +191,14 @@ def main(argv: list[str] | None = None) -> int:
             photo=args.photo or None,
             parse_mode=args.parse_mode,
             topic_id=args.topic,
+        )
+    if args.command == "delete":
+        from tg_assistant.delete_cmd import run_delete
+
+        return run_delete(
+            chat=args.chat,
+            ids=args.ids,
+            verify_after=args.verify_after,
         )
     parser.error(f"unknown command: {args.command}")
     return 2

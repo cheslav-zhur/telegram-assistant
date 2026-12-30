@@ -135,6 +135,33 @@ def test_send_requires_file_and_chat():
         build_parser().parse_args(["send", "--file", "ad.txt"])
 
 
+def test_delete_args():
+    args = build_parser().parse_args(
+        [
+            "delete",
+            "--chat",
+            "@example_chat",
+            "--id",
+            "42",
+            "--id",
+            "43",
+            "--verify-after",
+            "5",
+        ]
+    )
+    assert args.command == "delete"
+    assert args.chat == "@example_chat"
+    assert args.ids == [42, 43]
+    assert args.verify_after == 5.0
+
+
+def test_delete_requires_chat_and_id():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["delete", "--chat", "me"])
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["delete", "--id", "1"])
+
+
 def test_send_log_mutex():
     with pytest.raises(SystemExit):
         build_parser().parse_args(

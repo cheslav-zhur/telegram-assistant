@@ -11,6 +11,7 @@ Local Telegram helper.
 - Dialog and folder listing
 - Citeable hits: text, chat, link
 - Plain-text send from a file (optional posting log)
+- Delete own messages by chat and id
 
 ## Not in this slice
 
